@@ -1427,6 +1427,27 @@
   <x:String x:Key="Text.TreeGit.Credentials.InvalidInput" xml:space="preserve">請輸入帳號；帳號與密碼不能包含換行或 NUL 字元。</x:String>
   <x:String x:Key="Text.TreeGit.Binary.AddressHint" xml:space="preserve">十六進位位址</x:String>
   <x:String x:Key="Text.TreeGit.Binary.First" xml:space="preserve">第一個差異</x:String>
+  <x:String x:Key="Text.Office.Word" xml:space="preserve">Word · 本文與表格</x:String>
+  <x:String x:Key="Text.Office.Excel" xml:space="preserve">Excel · 儲存格與公式</x:String>
+  <x:String x:Key="Text.Office.Content" xml:space="preserve">文件差異</x:String>
+  <x:String x:Key="Text.Office.Hex" xml:space="preserve">十六進位</x:String>
+  <x:String x:Key="Text.Office.OnlyChanges" xml:space="preserve">只看差異</x:String>
+  <x:String x:Key="Text.Office.Legend" xml:space="preserve">ƒx 公式　ⓥ 上次儲存的值（未重算）</x:String>
+  <x:String x:Key="Text.Office.AllSheets" xml:space="preserve">全部工作表</x:String>
+  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">比對範圍內未發現內容變化，未比較排版和物件。</x:String>
+  <x:String x:Key="Text.Office.Position" xml:space="preserve">第 {0} / {1} 處差異 · 僅比較內容</x:String>
+  <x:String x:Key="Text.Office.Reason" xml:space="preserve">{0} · {1} 已切換為十六進位比對。</x:String>
+  <x:String x:Key="Text.Office.Encrypted" xml:space="preserve">偵測到檔案加密標記，無法讀取文件內容。</x:String>
+  <x:String x:Key="Text.Office.Compound" xml:space="preserve">偵測到舊版複合文件容器，請檢查副檔名。</x:String>
+  <x:String x:Key="Text.Office.Invalid" xml:space="preserve">檔案可能已損毀或格式不受支援。</x:String>
+  <x:String x:Key="Text.Office.Empty" xml:space="preserve">檔案為空（0 位元組）。</x:String>
+  <x:String x:Key="Text.Office.Sheet" xml:space="preserve">含暫不支援的工作表類型。</x:String>
+  <x:String x:Key="Text.Office.FileLimit" xml:space="preserve">檔案超過 32 MiB 預覽上限。</x:String>
+  <x:String x:Key="Text.Office.XmlLimit" xml:space="preserve">解壓縮後的 XML 內容超過 24 MiB 預覽上限。</x:String>
+  <x:String x:Key="Text.Office.CountLimit" xml:space="preserve">解析項目超過 100,000 項預覽上限。</x:String>
+  <x:String x:Key="Text.Office.TextLimit" xml:space="preserve">單段文字或儲存格超過 65,536 字元預覽上限。</x:String>
+  <x:String x:Key="Text.Office.ExpandedLimit" xml:space="preserve">展開後的儲存格內容超過 12,582,912 字元預覽上限。</x:String>
+  <x:String x:Key="Text.Office.Fallback" xml:space="preserve">文件無法解析或超出預覽限制，已顯示位元組差異。</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Previous" xml:space="preserve">上一個差異</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Next" xml:space="preserve">下一個差異</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Last" xml:space="preserve">最後一個差異</x:String>

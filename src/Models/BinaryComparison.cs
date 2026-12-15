@@ -13,6 +13,8 @@ namespace SourceGit.Models
     public sealed class BinaryComparison : IDisposable
     {
         public const int PageSize = 65536;
+        public bool OldExists { get; init; } = true;
+        public bool NewExists { get; init; } = true;
         public long OldSize { get; }
         public long NewSize { get; }
         public long Length => Math.Max(OldSize, NewSize);

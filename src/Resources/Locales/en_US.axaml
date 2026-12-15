@@ -1444,6 +1444,27 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.TreeGit.Credentials.InvalidInput" xml:space="preserve">Enter a username. Username and password cannot contain line breaks or NUL characters.</x:String>
   <x:String x:Key="Text.TreeGit.Binary.AddressHint" xml:space="preserve">Hexadecimal address</x:String>
   <x:String x:Key="Text.TreeGit.Binary.First" xml:space="preserve">First difference</x:String>
+  <x:String x:Key="Text.Office.Word" xml:space="preserve">Word · Paragraphs and tables</x:String>
+  <x:String x:Key="Text.Office.Excel" xml:space="preserve">Excel · Cells and formulas</x:String>
+  <x:String x:Key="Text.Office.Content" xml:space="preserve">Document changes</x:String>
+  <x:String x:Key="Text.Office.Hex" xml:space="preserve">Hex view</x:String>
+  <x:String x:Key="Text.Office.OnlyChanges" xml:space="preserve">Changes only</x:String>
+  <x:String x:Key="Text.Office.Legend" xml:space="preserve">ƒx Formula   ⓥ Saved value (no recalculation)</x:String>
+  <x:String x:Key="Text.Office.AllSheets" xml:space="preserve">All sheets</x:String>
+  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">No differences in the compared content. Layout and objects are excluded.</x:String>
+  <x:String x:Key="Text.Office.Position" xml:space="preserve">Change {0} of {1} · Content only</x:String>
+  <x:String x:Key="Text.Office.Reason" xml:space="preserve">{0} · {1} Showing byte differences instead.</x:String>
+  <x:String x:Key="Text.Office.Encrypted" xml:space="preserve">The document is encrypted.</x:String>
+  <x:String x:Key="Text.Office.Compound" xml:space="preserve">Legacy container detected. Check the file extension.</x:String>
+  <x:String x:Key="Text.Office.Invalid" xml:space="preserve">The document may be damaged or its format is unsupported.</x:String>
+  <x:String x:Key="Text.Office.Empty" xml:space="preserve">The file is empty (0 bytes).</x:String>
+  <x:String x:Key="Text.Office.Sheet" xml:space="preserve">This sheet type is unsupported.</x:String>
+  <x:String x:Key="Text.Office.FileLimit" xml:space="preserve">The file exceeds the 32 MiB preview limit.</x:String>
+  <x:String x:Key="Text.Office.XmlLimit" xml:space="preserve">Uncompressed XML exceeds the 24 MiB preview limit.</x:String>
+  <x:String x:Key="Text.Office.CountLimit" xml:space="preserve">The preview limit of 100,000 elements was exceeded.</x:String>
+  <x:String x:Key="Text.Office.TextLimit" xml:space="preserve">A text block exceeds the 65,536 character preview limit.</x:String>
+  <x:String x:Key="Text.Office.ExpandedLimit" xml:space="preserve">Expanded cell text exceeds the 12,582,912 character preview limit.</x:String>
+  <x:String x:Key="Text.Office.Fallback" xml:space="preserve">Document unavailable or preview limit exceeded. Showing bytes.</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Previous" xml:space="preserve">Previous difference</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Next" xml:space="preserve">Next difference</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Last" xml:space="preserve">Last difference</x:String>

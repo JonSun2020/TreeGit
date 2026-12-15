@@ -244,7 +244,14 @@ namespace SourceGit.ViewModels
                     latest.IsBinary = false;
                 }
             }
-            if (latest.TextDiff is { } textDiff)
+            // A truncated document can look like plain text to Git. Keep the diagnostic
+            // and byte fallback in that case, without interpreting LFS pointers as documents.
+            if (!latest.IsSubmoduleChange && latest.LFSDiff == null && Models.OfficeComparison.Supports(_option.Path) &&
+                (latest.IsBinary || latest.TextDiff != null || latest.OldMode != latest.NewMode))
+            {
+                rs = await CreateBinaryDiffAsync().ConfigureAwait(false);
+            }
+            else if (latest.TextDiff is { } textDiff)
             {
                 rs = textDiff;
             }

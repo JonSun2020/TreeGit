@@ -16,10 +16,10 @@ namespace SourceGit.Commands
             {
                 var oldFile = Path.Combine(folder, "old.bin");
                 var newFile = Path.Combine(folder, "new.bin");
-                await SaveAsync(diff.Repository, diff.OldRevision, diff.OldFilePath, oldFile, token).ConfigureAwait(false);
-                await SaveAsync(diff.Repository, diff.NewRevision, diff.FilePath, newFile, token).ConfigureAwait(false);
+                var oldExists = await SaveAsync(diff.Repository, diff.OldRevision, diff.OldFilePath, oldFile, token).ConfigureAwait(false);
+                var newExists = await SaveAsync(diff.Repository, diff.NewRevision, diff.FilePath, newFile, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                return new Models.BinaryComparison(oldFile, newFile, folder);
+                return new Models.BinaryComparison(oldFile, newFile, folder) { OldExists = oldExists, NewExists = newExists };
             }
             catch
             {
@@ -28,20 +28,20 @@ namespace SourceGit.Commands
             }
         }
 
-        private static async Task SaveAsync(string repo, string revision, string path, string target, CancellationToken token)
+        private static async Task<bool> SaveAsync(string repo, string revision, string path, string target, CancellationToken token)
         {
             await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true);
-            if (path == "/dev/null") return;
+            if (path == "/dev/null") return false;
             if (revision == null)
             {
                 var full = Path.GetFullPath(Path.Combine(repo, path));
                 if (!full.StartsWith(Path.GetFullPath(repo).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                     throw new ArgumentException("File path must stay inside the repository.");
-                if (!File.Exists(full)) return;
+                if (!File.Exists(full)) return false;
                 await using var input = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536, true);
                 await input.CopyToAsync(output, token).ConfigureAwait(false);
-                return;
+                return true;
             }
 
             // Reading the blob also resolves its type and revision. Check them
@@ -53,7 +53,7 @@ namespace SourceGit.Commands
                 try
                 {
                     await CopyAsync(process, output, token).ConfigureAwait(false);
-                    return;
+                    return true;
                 }
                 catch (IOException ex) when (process.HasExited && process.ExitCode != 0 && output.Position == 0)
                 {
@@ -75,7 +75,7 @@ namespace SourceGit.Commands
                     {
                         using var existingHead = Start(repo, "rev-parse", "--verify", "--quiet", "HEAD");
                         var (_, headCode) = await FinishAsync(existingHead, token).ConfigureAwait(false);
-                        if (headCode != 0) return;
+                        if (headCode != 0) return false;
                     }
                     throw new IOException("Cannot resolve binary comparison revision: " + revision);
                 }
@@ -88,7 +88,7 @@ namespace SourceGit.Commands
                 using var entry = revision.Length == 0 ? Start(repo, "ls-files", "--error-unmatch", "--", path) :
                     Start(repo, "ls-tree", "--full-tree", "-z", revision, "--", path);
                 var (entryText, entryCode) = await FinishAsync(entry, token).ConfigureAwait(false);
-                if (revision.Length == 0 ? entryCode == 1 : entryCode == 0 && entryText.Length == 0) return;
+                if (revision.Length == 0 ? entryCode == 1 : entryCode == 0 && entryText.Length == 0) return false;
                 throw new IOException("Cannot read binary comparison file: " + spec, readFailure);
             }
             if (type.Trim() != "blob") throw new IOException("The selected path is not a file.");

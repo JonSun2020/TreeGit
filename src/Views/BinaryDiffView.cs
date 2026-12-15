@@ -21,6 +21,15 @@ namespace SourceGit.Views
         private readonly TextBlock _newTitle = new() { Margin = new Thickness(8, 4), TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly TextBox _address = new() { Width = 116, [!TextBox.WatermarkProperty] = App.TextBinding("TreeGit.Binary.AddressHint"), Margin = new Thickness(4, 0) };
         private readonly ScrollBar _scroll = new() { Orientation = Avalonia.Layout.Orientation.Vertical, SmallChange = 1 };
+        private readonly TextBlock _officeTitle = new() { IsVisible = false, FontWeight = FontWeight.SemiBold,
+            Margin = new Thickness(8, 6), TextWrapping = TextWrapping.Wrap };
+        private readonly Button _mode = new() { IsVisible = false, Margin = new Thickness(4, 2) };
+        private Models.OfficePreviewException _officeFailure;
+        private readonly TextBlock _officeStatus = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
+        private readonly ContentControl _office = new() { IsVisible = false, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
+        private readonly WrapPanel _toolbar;
+        private readonly Grid _hex;
         private readonly Button _retry = new() { Name = "RetryBinaryDiff", IsVisible = false, Margin = new Thickness(2), Padding = new Thickness(8, 3) };
         private readonly HexPane _left;
         private readonly HexPane _right;
@@ -73,8 +82,14 @@ namespace SourceGit.Views
             _right = new HexPane(this, false);
             var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
             root.Bind(BackgroundProperty, new DynamicResourceExtension("Brush.Contents"));
-            root.Children.Add(_summary);
-            var toolbar = new WrapPanel { Margin = new Thickness(6, 2), Orientation = Avalonia.Layout.Orientation.Horizontal };
+            var header = new DockPanel();
+            DockPanel.SetDock(_mode, Dock.Right);
+            header.Children.Add(_mode);
+            _officeStatus.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Brush.OperationWarning"));
+            header.Children.Add(new StackPanel { Children = { _officeTitle, _officeStatus, _summary } });
+            root.Children.Add(header);
+            _mode.Click += (_, _) => SetOfficeMode(!_office.IsVisible);
+            var toolbar = _toolbar = new WrapPanel { Margin = new Thickness(6, 2), Orientation = Avalonia.Layout.Orientation.Horizontal };
             AddButton(toolbar, "TreeGit.Binary.First", async () => await NavigateAsync("first"));
             AddButton(toolbar, "TreeGit.Binary.Previous", async () => await NavigateAsync("previous"));
             AddButton(toolbar, "TreeGit.Binary.Next", async () => await NavigateAsync("next"));
@@ -91,13 +106,15 @@ namespace SourceGit.Views
             var titles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
             titles.Children.Add(_oldTitle); Grid.SetColumn(_newTitle, 1); titles.Children.Add(_newTitle);
             Grid.SetRow(titles, 2); root.Children.Add(titles);
-            var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*,Auto") };
+            var content = _hex = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*,Auto") };
             content.Children.Add(_left);
             var divider = new Border(); divider.Bind(BackgroundProperty, new DynamicResourceExtension("Brush.Border1"));
             Grid.SetColumn(divider, 1); content.Children.Add(divider);
             Grid.SetColumn(_right, 2); content.Children.Add(_right);
             Grid.SetColumn(_scroll, 3); content.Children.Add(_scroll);
             Grid.SetRow(content, 3); root.Children.Add(content);
+            Grid.SetRow(_office, 3);
+            root.Children.Add(_office);
             Content = root;
             _scroll.PropertyChanged += (_, e) =>
             {
@@ -111,6 +128,7 @@ namespace SourceGit.Views
             PointerWheelChanged += (_, e) =>
             {
                 _navigationVersion++;
+                if (_office.IsVisible) return;
                 _scroll.Value = Math.Clamp(_scroll.Value - e.Delta.Y * 3, 0, _scroll.Maximum);
                 e.Handled = true;
             };
@@ -143,6 +161,8 @@ namespace SourceGit.Views
             if (DataContext is not Models.BinaryDiff diff) return;
             _oldTitle.Text = App.Text("TreeGit.Binary.OldPrefix") + Label(diff.OldRevision, diff.NewRevision) + " · " + DisplayPath(diff.OldFilePath);
             _newTitle.Text = App.Text("TreeGit.Binary.NewPrefix") + Label(diff.NewRevision) + " · " + Native.OS.FormatLocalPath(diff.FilePath);
+            if (_officeStatus.IsVisible) ShowOfficeFailure();
+            if (_mode.IsVisible) SetOfficeMode(_office.IsVisible);
             if (Status == "error")
                 _summary.Text = App.Text("BinaryDiff.LoadFailed");
             else if (_comparison is { } comparison)
@@ -160,8 +180,27 @@ namespace SourceGit.Views
             _left.InvalidateVisual(); _right.InvalidateVisual();
         }
 
+        private void ShowOfficeFailure()
+        {
+            _officeStatus.Text = _officeFailure == null ? App.Text("Office.Fallback") :
+                App.Text("Office.Reason", App.Text(_officeFailure.Old ? "Diff.Old" : "Diff.New"),
+                    App.Text("Office." + _officeFailure.Reason));
+            _officeStatus.IsVisible = true;
+        }
+
+        private void SetOfficeMode(bool show)
+        {
+            _officeTitle.IsVisible = _office.IsVisible = show;
+            _summary.IsVisible = _toolbar.IsVisible = _hex.IsVisible = !show;
+            _mode.Content = App.Text(show ? "Office.Hex" : "Office.Content");
+        }
+
         private async void Stop()
         {
+            _office.Content = null;
+            _officeFailure = null;
+            _mode.IsVisible = _officeStatus.IsVisible = false;
+            SetOfficeMode(false);
             var cancellation = _cancel; _cancel = null; cancellation?.Cancel();
             var session = _session; _session = null; _comparison = null;
             _visibleOldBytes = _visibleNewBytes = null;
@@ -201,6 +240,26 @@ namespace SourceGit.Views
                 if (_cancel != cancellation || Status == "error") return;
                 Status = "ready";
                 RefreshLocalizedLabels();
+                var path = diff.FilePath == "/dev/null" ? diff.OldFilePath : diff.FilePath;
+                if (Models.OfficeComparison.Supports(path))
+                {
+                    try
+                    {
+                        var rows = await session.ReadOfficeAsync(comparison, path).WaitAsync(token);
+                        if (_cancel != cancellation) return;
+                        var excel = path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
+                        _officeTitle.Text = App.Text(excel ? "Office.Excel" : "Office.Word");
+                        _office.Content = new OfficeDiffView(rows, excel);
+                        _mode.IsVisible = true;
+                        SetOfficeMode(true);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        if (_cancel != cancellation) return;
+                        _officeFailure = ex as Models.OfficePreviewException;
+                        ShowOfficeFailure();
+                    }
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { ReportFailure(cancellation, ex); }
@@ -344,6 +403,11 @@ namespace SourceGit.Views
         {
             private readonly CancellationTokenSource _lifetime = new();
             private Task _index;
+            private Task<System.Collections.Generic.List<Models.OfficeRow>> _document;
+
+            public Task<System.Collections.Generic.List<Models.OfficeRow>> ReadOfficeAsync(Models.BinaryComparison comparison, string path)
+                => _document ??= Task.Run(() => Models.OfficeComparison.Compare(comparison, path, _lifetime.Token), _lifetime.Token);
+
             private int _views = 1;
             public Task<Models.BinaryComparison> Snapshots { get; }
 
@@ -369,6 +433,7 @@ namespace SourceGit.Views
                 {
                     using var comparison = await Snapshots;
                     if (_index != null) await _index;
+                    if (_document != null) await _document;
                 }
                 catch (Exception)
                 {

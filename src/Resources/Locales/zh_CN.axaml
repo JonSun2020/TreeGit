@@ -1448,6 +1448,27 @@
   <x:String x:Key="Text.TreeGit.Credentials.InvalidInput" xml:space="preserve">请输入账号；账号和密码不能包含换行或 NUL 字符。</x:String>
   <x:String x:Key="Text.TreeGit.Binary.AddressHint" xml:space="preserve">十六进制地址</x:String>
   <x:String x:Key="Text.TreeGit.Binary.First" xml:space="preserve">首个差异</x:String>
+  <x:String x:Key="Text.Office.Word" xml:space="preserve">Word · 正文与表格</x:String>
+  <x:String x:Key="Text.Office.Excel" xml:space="preserve">Excel · 单元格与公式</x:String>
+  <x:String x:Key="Text.Office.Content" xml:space="preserve">文档差异</x:String>
+  <x:String x:Key="Text.Office.Hex" xml:space="preserve">十六进制</x:String>
+  <x:String x:Key="Text.Office.OnlyChanges" xml:space="preserve">仅看差异</x:String>
+  <x:String x:Key="Text.Office.Legend" xml:space="preserve">ƒx 公式　ⓥ 上次保存的值（未重算）</x:String>
+  <x:String x:Key="Text.Office.AllSheets" xml:space="preserve">全部工作表</x:String>
+  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">对比范围内未发现内容变化，未比较排版和对象。</x:String>
+  <x:String x:Key="Text.Office.Position" xml:space="preserve">第 {0} / {1} 处差异 · 仅比较内容</x:String>
+  <x:String x:Key="Text.Office.Reason" xml:space="preserve">{0} · {1} 已切换为十六进制对比。</x:String>
+  <x:String x:Key="Text.Office.Encrypted" xml:space="preserve">检测到文件加密标记，无法读取文档内容。</x:String>
+  <x:String x:Key="Text.Office.Compound" xml:space="preserve">检测到旧版复合文档容器，请检查文件扩展名。</x:String>
+  <x:String x:Key="Text.Office.Invalid" xml:space="preserve">文件可能已损坏或格式不受支持。</x:String>
+  <x:String x:Key="Text.Office.Empty" xml:space="preserve">文件为空（0 字节）。</x:String>
+  <x:String x:Key="Text.Office.Sheet" xml:space="preserve">含暂不支持的工作表类型。</x:String>
+  <x:String x:Key="Text.Office.FileLimit" xml:space="preserve">文件超过 32 MiB 预览上限。</x:String>
+  <x:String x:Key="Text.Office.XmlLimit" xml:space="preserve">解压后的 XML 内容超过 24 MiB 预览上限。</x:String>
+  <x:String x:Key="Text.Office.CountLimit" xml:space="preserve">解析项超过 100,000 项预览上限。</x:String>
+  <x:String x:Key="Text.Office.TextLimit" xml:space="preserve">单段文字或单元格超过 65,536 字符预览上限。</x:String>
+  <x:String x:Key="Text.Office.ExpandedLimit" xml:space="preserve">展开后的单元格内容超过 12,582,912 字符预览上限。</x:String>
+  <x:String x:Key="Text.Office.Fallback" xml:space="preserve">文档无法解析或超出预览限制，已显示字节差异。</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Previous" xml:space="preserve">上一差异</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Next" xml:space="preserve">下一差异</x:String>
   <x:String x:Key="Text.TreeGit.Binary.Last" xml:space="preserve">末个差异</x:String>
