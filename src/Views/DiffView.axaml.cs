@@ -22,6 +22,8 @@ namespace SourceGit.Views
             DataContextChanged += (_, _) => BindViewSettings();
         }
 
+        internal void ShowFileTools(bool show) => DiffToolbar.IsVisible = show;
+
         private void BindViewSettings()
         {
             var settings = (DataContext as ViewModels.DiffContext)?.Settings ?? ViewModels.Preferences.Instance;
@@ -39,7 +41,7 @@ namespace SourceGit.Views
                 nameof(ViewModels.IDiffViewSettings.IgnoreWhitespaceChangesInDiff) or nameof(ViewModels.IDiffViewSettings.IgnoreCRAtEOLInDiff) or
                 nameof(ViewModels.IDiffViewSettings.ShowHiddenSymbolsInDiffView))) return;
             (DataContext as ViewModels.DiffContext)?.CheckSettings();
-            ViewModels.Preferences.Instance.Save();
+            if (DataContext is not ViewModels.DiffContext { IsFilePair: true }) ViewModels.Preferences.Instance.Save();
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -48,7 +50,19 @@ namespace SourceGit.Views
             _settingsActive = true;
             BindViewSettings();
             ViewModels.Preferences.Instance.PropertyChanged += OnRepositoryDisplayChanged;
-            BtnOpenExternalMergeTool.IsVisible = TopLevel.GetTopLevel(this) is not InternalDiffWindow;
+            var local = this.FindAncestorOfType<FileCompareView>();
+            BtnOpenExternalMergeTool.IsVisible = TopLevel.GetTopLevel(this) is not InternalDiffWindow && local == null;
+            if (local != null)
+            {
+                DiffFileTitle.IsVisible = DiffFileIcon.IsVisible = DiffSources.IsVisible = false;
+                if (DiffToolbar.Parent is Grid grid)
+                {
+                    grid.Children.Remove(DiffToolbar);
+                    DiffToolbar.DataContext = DataContext;
+                    DiffToolbar.IsVisible = false;
+                    local.Actions.Children.Add(DiffToolbar);
+                }
+            }
             App.LocaleChanged += OnLocaleChanged;
             OnLocaleChanged();
         }

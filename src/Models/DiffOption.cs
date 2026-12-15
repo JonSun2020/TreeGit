@@ -6,6 +6,13 @@ namespace SourceGit.Models
 {
     public class DiffOption
     {
+        internal DiffOption(string leftFile, string rightFile)
+        {
+            _displayOnly = true;
+            _orgPath = leftFile;
+            _path = rightFile;
+        }
+
         public bool IsLocalChange => !_displayOnly && _revisions.Count == 0;
         private bool _displayOnly;
         public DiffOption AsDisplayOnly()

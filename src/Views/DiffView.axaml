@@ -6,7 +6,7 @@
       <Border x:Name="DiffToolbar" Grid.Row="0" MinHeight="26" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border2}">
         <ScrollViewer AllowAutoHide="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
           <!-- File Icon -->
-          <Path Grid.Column="0" Width="12" Height="12" Data="{StaticResource Icons.File}" Margin="8,0,0,0"/>
+          <Path x:Name="DiffFileIcon" Grid.Column="0" Width="12" Height="12" Data="{StaticResource Icons.File}" Margin="8,0,0,0"/>
 
           <!-- File Mode Change -->
           <v:FileModeChange Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource Brush.BadgeFG}" Background="{DynamicResource Brush.Badge}" FontSize="10" OldMode="{Binding OldMode, Mode=OneWay}" NewMode="{Binding NewMode, Mode=OneWay}"/>
@@ -24,7 +24,7 @@
           </ContentControl>
 
           <!-- Title -->
-          <TextBlock Grid.Column="3" Margin="4,0,0,0" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="DiffFileTitle" Grid.Column="3" Margin="4,0,0,0" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontSize="11" TextTrimming="CharacterEllipsis"/>
 
           <!-- Toolbar Buttons -->
           <StackPanel Grid.Column="4" Margin="8,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -163,7 +163,7 @@
         </Grid></ScrollViewer>
       </Border>
 
-      <Grid Grid.Row="1" ColumnDefinitions="*,*" MinHeight="24" Background="{DynamicResource Brush.SubPanel}" IsVisible="{Binding IsTextDiff}" ToolTip.Tip="{Binding SourceDescription}">
+      <Grid x:Name="DiffSources" Grid.Row="1" ColumnDefinitions="*,*" MinHeight="24" Background="{DynamicResource Brush.SubPanel}" IsVisible="{Binding IsTextDiff}" ToolTip.Tip="{Binding SourceDescription}">
         <TextBlock Grid.Column="0" Margin="8,2" Text="{Binding OldSource}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.FG2}"/>
         <TextBlock Grid.Column="1" Margin="8,2" Text="{Binding NewSource}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.FG1}"/>
       </Grid>

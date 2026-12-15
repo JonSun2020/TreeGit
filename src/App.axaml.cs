@@ -155,7 +155,7 @@ namespace SourceGit
                     }
                     ViewModels.Preferences.DeferDesktopServices =
                         Environment.GetEnvironmentVariable("SOURCEGIT_LAUNCH_AS_ASKPASS") != "TRUE" &&
-                        (args.Length == 0 || args.Length == 1 && !args[0].StartsWith("--", StringComparison.Ordinal) || args[0] == "--updated");
+                        (args.Length == 0 || args.Length == 1 && !args[0].StartsWith("--", StringComparison.Ordinal) || args[0] is "--updated" or "--file-compare");
                     BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
                 }
             }
@@ -463,6 +463,12 @@ namespace SourceGit
                     if (topLevel is not Window { IsActive: true })
                         e.Cancel = true;
                 });
+
+                if (desktop.Args is ["--file-compare"])
+                {
+                    desktop.MainWindow = new Views.FileCompareWindow();
+                    return;
+                }
 
                 if (TryLaunchAsFileHistoryViewer(desktop))
                     return;

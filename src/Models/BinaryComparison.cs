@@ -31,14 +31,15 @@ namespace SourceGit.Models
         private sealed record PageBytes(long Offset, byte[] Old, byte[] New);
         private static readonly Comparer<Page> PageOrder = Comparer<Page>.Create((a, b) => a.Offset.CompareTo(b.Offset));
 
-        public BinaryComparison(string oldFile, string newFile, string ownedDirectory = null)
+        public BinaryComparison(string oldFile, string newFile, string ownedDirectory = null, bool shareForLocalPreview = false)
         {
             _directory = ownedDirectory;
-            _old = File.OpenRead(oldFile);
+            var share = shareForLocalPreview ? FileShare.ReadWrite | FileShare.Delete : FileShare.Read;
+            _old = new FileStream(oldFile, FileMode.Open, FileAccess.Read, share);
             try
             {
                 OldSize = _old.Length;
-                _new = File.OpenRead(newFile);
+                _new = new FileStream(newFile, FileMode.Open, FileAccess.Read, share);
                 NewSize = _new.Length;
             }
             catch { _new?.Dispose(); _old.Dispose(); throw; }

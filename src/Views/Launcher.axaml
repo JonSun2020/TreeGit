@@ -140,6 +140,7 @@
           <MenuItem Header="{DynamicResource Text.TreeGit.Menu.Preferences}" Command="{x:Static s:App.OpenPreferencesCommand}"/>
         </MenuItem>
         <MenuItem Header="{DynamicResource Text.TreeGit.Menu.Tools}">
+          <MenuItem x:Name="FileCompareMenu" Header="{DynamicResource Text.FileCompare.Title}" Click="OnFileCompare"/>
           <MenuItem Header="{DynamicResource Text.TreeGit.Menu.Mcp}" Command="{x:Static s:App.OpenMcpConnectionCommand}"/>
           <MenuItem Header="{DynamicResource Text.TreeGit.Menu.SshKeys}" Command="{x:Static s:App.OpenSSHKeyHelperCommand}"/>
           <MenuItem x:Name="ThirdPartyIntegrationMenu" Header="{DynamicResource Text.Preferences.Integration}" Command="{x:Static s:App.OpenPreferencesCommand}" CommandParameter="integration"/>

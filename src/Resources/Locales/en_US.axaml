@@ -1471,6 +1471,7 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.Office.Style.patternFill" xml:space="preserve">Fill</x:String>
   <x:String x:Key="Text.Office.Style.numFmt" xml:space="preserve">Number format</x:String>
   <x:String x:Key="Text.Office.Grid" xml:space="preserve">Table</x:String>
+  <x:String x:Key="Text.Office.Pages" xml:space="preserve">Pages</x:String>
   <x:String x:Key="Text.Office.List" xml:space="preserve">List</x:String>
   <x:String x:Key="Text.Office.FilterComment" xml:space="preserve">Comments</x:String>
   <x:String x:Key="Text.Office.FilterRevision" xml:space="preserve">Revisions</x:String>
@@ -1484,9 +1485,17 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.Office.FilterContent" xml:space="preserve">Text and values</x:String>
   <x:String x:Key="Text.Office.FilterPicture" xml:space="preserve">Images</x:String>
   <x:String x:Key="Text.Office.FilterFormula" xml:space="preserve">Formulas</x:String>
-  <x:String x:Key="Text.Office.FilterFormat" xml:space="preserve">Formatting</x:String>
+  <x:String x:Key="Text.Office.FilterFormat" xml:space="preserve">Style</x:String>
+  <x:String x:Key="Text.Office.RowHeight" xml:space="preserve">Row height</x:String>
+  <x:String x:Key="Text.Office.DefaultHeight" xml:space="preserve">Default row height</x:String>
+  <x:String x:Key="Text.Office.ColumnWidth" xml:space="preserve">Column width</x:String>
+  <x:String x:Key="Text.Office.DefaultWidth" xml:space="preserve">Default column width</x:String>
+  <x:String x:Key="Text.Office.RowLabel" xml:space="preserve">Row {0}</x:String>
+  <x:String x:Key="Text.Office.ColumnLabel" xml:space="preserve">Column {0}</x:String>
   <x:String x:Key="Text.Office.Stats" xml:space="preserve">Added {0}   Removed {1}   Modified {2}</x:String>
   <x:String x:Key="Text.Office.NoThumbnail" xml:space="preserve">Preview unavailable</x:String>
+  <x:String x:Key="Text.Office.ImageWarning" xml:space="preserve">Some pictures cannot be decoded or exceed preview limits. Image data is still compared.</x:String>
+  <x:String x:Key="Text.Office.DrawingLimit" xml:space="preserve">The number or extent of worksheet pictures exceeds the preview limit.</x:String>
   <x:String x:Key="Text.Office.ImageLimit" xml:space="preserve">Embedded images exceed the 32 MiB preview limit.</x:String>
   <x:String x:Key="Text.Office.Position" xml:space="preserve">Change {0} of {1}</x:String>
   <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">No changes in this view.</x:String>
@@ -1558,6 +1567,27 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.TreeGit.Menu.CommandLog" xml:space="preserve">Command log</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Statistics" xml:space="preserve">Statistics</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Cleanup" xml:space="preserve">Clean repository</x:String>
+  <x:String x:Key="Text.FileCompare.Title" xml:space="preserve">Compare files</x:String>
+  <x:String x:Key="Text.FileCompare.Left" xml:space="preserve">Left file</x:String>
+  <x:String x:Key="Text.FileCompare.Right" xml:space="preserve">Right file</x:String>
+  <x:String x:Key="Text.FileCompare.Browse" xml:space="preserve">Browse…</x:String>
+  <x:String x:Key="Text.FileCompare.Bytes" xml:space="preserve">{0:N0} bytes</x:String>
+  <x:String x:Key="Text.FileCompare.Difference" xml:space="preserve">{0:N0} differing bytes</x:String>
+  <x:String x:Key="Text.FileCompare.Choose" xml:space="preserve">Click to choose or drop a file here</x:String>
+  <x:String x:Key="Text.FileCompare.Clear" xml:space="preserve">Clear</x:String>
+  <x:String x:Key="Text.FileCompare.Swap" xml:space="preserve">Swap sides</x:String>
+  <x:String x:Key="Text.FileCompare.Auto" xml:space="preserve">Automatic</x:String>
+  <x:String x:Key="Text.FileCompare.Text" xml:space="preserve">Text</x:String>
+  <x:String x:Key="Text.FileCompare.Loading" xml:space="preserve">Loading file…</x:String>
+  <x:String x:Key="Text.FileCompare.PreviewLimit" xml:space="preserve">Previewing the first {0} bytes</x:String>
+  <x:String x:Key="Text.FileCompare.Hint" xml:space="preserve">Read only · Drop one file on either side, or two together.</x:String>
+  <x:String x:Key="Text.FileCompare.Invalid" xml:space="preserve">Choose one or two local files. Folders are unsupported.</x:String>
+  <x:String x:Key="Text.FileCompare.Unreadable" xml:space="preserve">Cannot read files. Check the paths and permissions, then reload.</x:String>
+  <x:String x:Key="Text.FileCompare.Mixed" xml:space="preserve">Different file types. Showing byte differences.</x:String>
+  <x:String x:Key="Text.FileCompare.BadImage" xml:space="preserve">Unable to decode an image. Showing byte differences.</x:String>
+  <x:String x:Key="Text.FileCompare.NotText" xml:space="preserve">Cannot display as text. Showing byte differences.</x:String>
+  <x:String x:Key="Text.FileCompare.Encoding" xml:space="preserve">Unknown encoding. Showing bytes. Choose Text to specify an encoding.</x:String>
+  <x:String x:Key="Text.FileCompare.Large" xml:space="preserve">Text preview exceeds 8 MiB or 100,000 line breaks. Showing bytes.</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Tools" xml:space="preserve">Tools (T)</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Mcp" xml:space="preserve">MCP · AI connection</x:String>
   <x:String x:Key="Text.TreeGit.Menu.SshKeys" xml:space="preserve">SSH keys</x:String>

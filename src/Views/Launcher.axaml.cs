@@ -85,6 +85,23 @@ namespace SourceGit.Views
         }
 
         private ViewModels.Repository TreeGitRepository => (DataContext as ViewModels.Launcher)?.ActivePage?.Data as ViewModels.Repository;
+        private void OnFileCompare(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false };
+                if (string.Equals(Path.GetFileNameWithoutExtension(start.FileName), "dotnet", StringComparison.OrdinalIgnoreCase))
+                    start.ArgumentList.Add(typeof(App).Assembly.Location);
+                start.ArgumentList.Add("--file-compare");
+                using var process = Native.ProcessLauncher.Start(start);
+            }
+            catch (Exception error)
+            {
+                Models.Notification.Send(string.Empty, error.Message, true);
+            }
+            e.Handled = true;
+        }
+
         private void OnTreeGitShowRepositories(object sender, RoutedEventArgs e) => (DataContext as ViewModels.Launcher)?.AddNewTab();
 #if false // The retired View menu used these handlers; navigation uses the repository tabs.
         private void OnTreeGitWorkingCopy(object sender, RoutedEventArgs e) { if (TreeGitRepository is { IsBare: false } repo) repo.SelectedViewIndex = 1; }

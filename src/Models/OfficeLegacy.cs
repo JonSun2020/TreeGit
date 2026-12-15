@@ -228,6 +228,10 @@ namespace SourceGit.Models
                     if (Short(data, p) != 0x809) throw new InvalidDataException();
                     while (Next(out var type, out var start, out var end))
                     {
+                        if (type == 0x7D && end - start >= 6)
+                            sheet.Layout.Columns(Short(data, start) + 1, Short(data, start + 2) + 1, Short(data, start + 4) / 256d);
+                        if (type == 0x208 && end - start >= 8)
+                            sheet.Layout.Row(Short(data, start) + 1, (Short(data, start + 6) & 0x7fff) / 15d);
                         if (type is not (0xFD or 0x203 or 0x27E or 0xBD or 0x205 or 0x6 or 0x204)) continue;
                         var row = Short(data, start) + 1;
                         var col = Short(data, start + 2) + 1;

@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SourceGit.ViewModels
 {
-    public class DiffContext : ObservableObject
+    public partial class DiffContext : ObservableObject
     {
         public IDiffViewSettings Settings { get; }
         internal Models.DiffOption Option => _option;
@@ -17,9 +17,9 @@ namespace SourceGit.ViewModels
             get;
         }
 
-        public string OldSource => App.Text("Diff.Source.Old", _option.BinaryOldPath == "/dev/null" ? App.Text("Diff.Source.Empty") :
+        public string OldSource => IsFilePair ? App.Text("Diff.Source.Old", Path.GetFileName(_option.OrgPath)) : App.Text("Diff.Source.Old", _option.BinaryOldPath == "/dev/null" ? App.Text("Diff.Source.Empty") :
             _option.BinaryOldRevision == _option.BinaryNewRevision + "^" ? App.Text("Diff.Source.Parent") : DescribeRevision(_option.BinaryOldRevision));
-        public string NewSource => App.Text("Diff.Source.New", DescribeRevision(_option.BinaryNewRevision));
+        public string NewSource => IsFilePair ? App.Text("Diff.Source.New", Path.GetFileName(_option.Path)) : App.Text("Diff.Source.New", DescribeRevision(_option.BinaryNewRevision));
         public string SourceDescription => OldSource + " → " + NewSource;
         private static string DescribeRevision(string revision)
         {
@@ -63,12 +63,18 @@ namespace SourceGit.ViewModels
                 if (SetProperty(ref _content, value)) OnPropertyChanged(nameof(CanChooseEncoding));
             }
         }
-        public bool CanChooseEncoding => Content is TextDiffContext or Models.NoOrEOLChange;
+        public bool CanChooseEncoding => Content is TextDiffContext or Models.NoOrEOLChange ||
+            (_fileMode == FileCompareMode.Text && Content is Models.BinaryDiff);
         public int DisplayEncodingIndex
         {
             get => _displayEncodingIndex;
             set
             {
+                if (IsFilePair)
+                {
+                    if (SetProperty(ref _displayEncodingIndex, value)) LoadContent();
+                    return;
+                }
                 Preferences.Instance.SetFileEncodingIndex(_repo, _option.Path, value);
                 RefreshDisplayEncoding();
             }
@@ -76,6 +82,7 @@ namespace SourceGit.ViewModels
 
         internal void RefreshDisplayEncoding()
         {
+            if (IsFilePair) return;
             if (SetProperty(ref _displayEncodingIndex, Preferences.Instance.GetFileEncodingIndex(_repo, _option.Path), nameof(DisplayEncodingIndex)))
                 CheckSettings();
         }
@@ -86,6 +93,11 @@ namespace SourceGit.ViewModels
             set
             {
                 if (value == null) return;
+                if (IsFilePair)
+                {
+                    if (SetProperty(ref _contextOption, value)) LoadContent();
+                    return;
+                }
                 Preferences.Instance.SetDiffContextOption(_repo, _standalone, value);
                 RefreshContextOption();
             }
@@ -123,6 +135,7 @@ namespace SourceGit.ViewModels
 
         internal bool RefreshContextOption()
         {
+            if (IsFilePair) return false;
             var option = Preferences.Instance.GetDiffContextOption(_repo, _standalone);
             if (!SetProperty(ref _contextOption, option, nameof(ContextOption))) return false;
             if (_info != null && !IsTextDiff && Content is not Models.NoOrEOLChange) return false;
@@ -133,10 +146,13 @@ namespace SourceGit.ViewModels
 
         public void OpenExternalMergeTool()
         {
-            new Commands.DiffTool(_repo, _option).Open();
+            if (!IsFilePair) new Commands.DiffTool(_repo, _option).Open();
         }
 
-        public void OpenReadOnlyComparison() => App.OpenInternalComparison(_repo, _option, allowChanges: false);
+        public void OpenReadOnlyComparison()
+        {
+            if (!IsFilePair) App.OpenInternalComparison(_repo, _option, allowChanges: false);
+        }
 
         internal void Reload() => LoadContent(force: true);
 
@@ -224,6 +240,11 @@ namespace SourceGit.ViewModels
         private async Task ReadContentAsync(int loadVersion, ReadOptions options, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            if (IsFilePair)
+            {
+                await ReadFilePairAsync(loadVersion, options, token).ConfigureAwait(false);
+                return;
+            }
             var (numLines, codePage, ignoreWhitespace, ignoreCRAtEOL) = options;
 
             var command = new Commands.Diff(_repo, _option, numLines, ignoreWhitespace, ignoreCRAtEOL, codePage) { CancellationToken = token };
@@ -284,6 +305,11 @@ namespace SourceGit.ViewModels
                 rs = new Models.NoOrEOLChange();
             }
 
+            await PublishAsync(loadVersion, latest, info, rs, token).ConfigureAwait(false);
+        }
+
+        private async Task PublishAsync(int loadVersion, Models.DiffResult latest, Info info, object rs, CancellationToken token)
+        {
             var unpublishedImage = rs as Models.ImageDiff;
             try
             {

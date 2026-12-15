@@ -1454,6 +1454,7 @@
   <x:String x:Key="Text.Office.Style.patternFill" xml:space="preserve">填滿</x:String>
   <x:String x:Key="Text.Office.Style.numFmt" xml:space="preserve">數字格式</x:String>
   <x:String x:Key="Text.Office.Grid" xml:space="preserve">表格</x:String>
+  <x:String x:Key="Text.Office.Pages" xml:space="preserve">頁面</x:String>
   <x:String x:Key="Text.Office.List" xml:space="preserve">清單</x:String>
   <x:String x:Key="Text.Office.FilterComment" xml:space="preserve">註解</x:String>
   <x:String x:Key="Text.Office.FilterRevision" xml:space="preserve">修訂</x:String>
@@ -1467,9 +1468,17 @@
   <x:String x:Key="Text.Office.FilterContent" xml:space="preserve">文字與數值</x:String>
   <x:String x:Key="Text.Office.FilterPicture" xml:space="preserve">圖片</x:String>
   <x:String x:Key="Text.Office.FilterFormula" xml:space="preserve">公式</x:String>
-  <x:String x:Key="Text.Office.FilterFormat" xml:space="preserve">格式</x:String>
+  <x:String x:Key="Text.Office.FilterFormat" xml:space="preserve">樣式</x:String>
+  <x:String x:Key="Text.Office.RowHeight" xml:space="preserve">列高</x:String>
+  <x:String x:Key="Text.Office.DefaultHeight" xml:space="preserve">預設列高</x:String>
+  <x:String x:Key="Text.Office.ColumnWidth" xml:space="preserve">欄寬</x:String>
+  <x:String x:Key="Text.Office.DefaultWidth" xml:space="preserve">預設欄寬</x:String>
+  <x:String x:Key="Text.Office.RowLabel" xml:space="preserve">第 {0} 列</x:String>
+  <x:String x:Key="Text.Office.ColumnLabel" xml:space="preserve">{0} 欄</x:String>
   <x:String x:Key="Text.Office.Stats" xml:space="preserve">新增 {0}   刪除 {1}   修改 {2}</x:String>
   <x:String x:Key="Text.Office.NoThumbnail" xml:space="preserve">縮圖無法顯示</x:String>
+  <x:String x:Key="Text.Office.ImageWarning" xml:space="preserve">部分圖片無法解碼或超出預覽限制，仍比對圖片內容。</x:String>
+  <x:String x:Key="Text.Office.DrawingLimit" xml:space="preserve">工作表圖片數量或涵蓋範圍超出預覽限制。</x:String>
   <x:String x:Key="Text.Office.ImageLimit" xml:space="preserve">內嵌圖片合計超過 32 MiB 預覽上限。</x:String>
   <x:String x:Key="Text.Office.Position" xml:space="preserve">第 {0} / {1} 處差異</x:String>
   <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">目前範圍內未發現差異。</x:String>
@@ -1541,6 +1550,27 @@
   <x:String x:Key="Text.TreeGit.Menu.CommandLog" xml:space="preserve">命令記錄</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Statistics" xml:space="preserve">統計</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Cleanup" xml:space="preserve">清理儲存庫</x:String>
+  <x:String x:Key="Text.FileCompare.Title" xml:space="preserve">檔案比對</x:String>
+  <x:String x:Key="Text.FileCompare.Left" xml:space="preserve">左側檔案</x:String>
+  <x:String x:Key="Text.FileCompare.Right" xml:space="preserve">右側檔案</x:String>
+  <x:String x:Key="Text.FileCompare.Browse" xml:space="preserve">選擇檔案…</x:String>
+  <x:String x:Key="Text.FileCompare.Bytes" xml:space="preserve">{0:N0} 位元組</x:String>
+  <x:String x:Key="Text.FileCompare.Difference" xml:space="preserve">差異 {0:N0} 位元組</x:String>
+  <x:String x:Key="Text.FileCompare.Choose" xml:space="preserve">按一下選擇或將檔案拖到這裡</x:String>
+  <x:String x:Key="Text.FileCompare.Clear" xml:space="preserve">清空</x:String>
+  <x:String x:Key="Text.FileCompare.Swap" xml:space="preserve">交換左右檔案</x:String>
+  <x:String x:Key="Text.FileCompare.Auto" xml:space="preserve">自動辨識</x:String>
+  <x:String x:Key="Text.FileCompare.Text" xml:space="preserve">文字</x:String>
+  <x:String x:Key="Text.FileCompare.Loading" xml:space="preserve">正在讀取檔案…</x:String>
+  <x:String x:Key="Text.FileCompare.PreviewLimit" xml:space="preserve">僅預覽前 {0} 位元組</x:String>
+  <x:String x:Key="Text.FileCompare.Hint" xml:space="preserve">唯讀比對 · 可分別拖到左右兩側，也可一次拖入兩個檔案</x:String>
+  <x:String x:Key="Text.FileCompare.Invalid" xml:space="preserve">請選擇一個或兩個本機檔案，不支援資料夾。</x:String>
+  <x:String x:Key="Text.FileCompare.Unreadable" xml:space="preserve">無法讀取檔案，請檢查路徑和存取權限後重新比對。</x:String>
+  <x:String x:Key="Text.FileCompare.Mixed" xml:space="preserve">兩側檔案類型不相容，已切換為十六進位比對。</x:String>
+  <x:String x:Key="Text.FileCompare.BadImage" xml:space="preserve">圖片解碼失敗，已切換為十六進位比對。</x:String>
+  <x:String x:Key="Text.FileCompare.NotText" xml:space="preserve">無法作為文字顯示，已切換為十六進位比對。</x:String>
+  <x:String x:Key="Text.FileCompare.Encoding" xml:space="preserve">無法可靠辨識編碼，已顯示位元組差異。可切換到「文字」手動選擇編碼。</x:String>
+  <x:String x:Key="Text.FileCompare.Large" xml:space="preserve">文字預覽超過 8 MiB 或 100,000 個換行字元，已切換為十六進位比對。</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Tools" xml:space="preserve">工具(T)</x:String>
   <x:String x:Key="Text.TreeGit.Menu.Mcp" xml:space="preserve">MCP · AI 連線</x:String>
   <x:String x:Key="Text.TreeGit.Menu.SshKeys" xml:space="preserve">SSH 金鑰</x:String>

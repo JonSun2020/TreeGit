@@ -64,6 +64,8 @@ namespace SourceGit.Models
 
     public class BinaryDiff
     {
+        internal bool IsFilePair { get; init; }
+        internal bool SkipOffice { get; init; }
         public string Repository { get; set; } = string.Empty;
         public string FilePath { get; set; } = string.Empty;
         public string OldFilePath { get; set; } = string.Empty;
@@ -93,7 +95,11 @@ namespace SourceGit.Models
         public const string SHA256 = "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813";
     }
 
-    public class NoOrEOLChange;
+    public class NoOrEOLChange
+    {
+        internal string LeftText { get; init; }
+        internal string RightText { get; init; }
+    }
 
     public class SubmoduleDiff
     {

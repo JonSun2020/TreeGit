@@ -21,8 +21,9 @@ namespace SourceGit.Views
         private readonly TextBlock _newTitle = new() { Margin = new Thickness(8, 4), TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly TextBox _address = new() { Width = 116, [!TextBox.WatermarkProperty] = App.TextBinding("TreeGit.Binary.AddressHint"), Margin = new Thickness(4, 0) };
         private readonly ScrollBar _scroll = new() { Orientation = Avalonia.Layout.Orientation.Vertical, SmallChange = 1 };
-        private readonly TextBlock _officeTitle = new() { IsVisible = false, FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(8, 6), TextWrapping = TextWrapping.Wrap };
+        private readonly DockPanel _officeInfo = new() { IsVisible = false };
+        private readonly TextBlock _officeTitle = new() { Name = "OfficeTitle", FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(8, 4), TextWrapping = TextWrapping.Wrap };
         private readonly Button _mode = new() { IsVisible = false, Margin = new Thickness(4, 2) };
         private Models.OfficePreviewException _officeFailure;
         private readonly TextBlock _officeStatus = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
@@ -30,6 +31,9 @@ namespace SourceGit.Views
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
         private readonly WrapPanel _toolbar;
         private readonly Grid _hex;
+        private readonly StackPanel _actions = new();
+        private readonly CompareSplitGrid _titles = new() { ColumnDefinitions = new ColumnDefinitions("*,8,*") };
+        private readonly Grid _root = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
         private readonly Button _retry = new() { Name = "RetryBinaryDiff", IsVisible = false, Margin = new Thickness(2), Padding = new Thickness(8, 3) };
         private readonly HexPane _left;
         private readonly HexPane _right;
@@ -80,14 +84,16 @@ namespace SourceGit.Views
             _allowSeparateWindow = allowSeparateWindow;
             _left = new HexPane(this, true);
             _right = new HexPane(this, false);
-            var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
+            var root = _root;
             root.Bind(BackgroundProperty, new DynamicResourceExtension("Brush.Contents"));
             var header = new DockPanel();
             DockPanel.SetDock(_mode, Dock.Right);
             header.Children.Add(_mode);
             _officeStatus.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("Brush.OperationWarning"));
-            header.Children.Add(new StackPanel { Children = { _officeTitle, _officeStatus, _summary } });
-            root.Children.Add(header);
+            _officeInfo.Children.Add(_officeTitle);
+            header.Children.Add(new StackPanel { Children = { _officeInfo, _officeStatus, _summary } });
+            _actions.Children.Add(header);
+            root.Children.Add(_actions);
             _mode.Click += (_, _) => SetOfficeMode(!_office.IsVisible);
             var toolbar = _toolbar = new WrapPanel { Margin = new Thickness(6, 2), Orientation = Avalonia.Layout.Orientation.Horizontal };
             AddButton(toolbar, "TreeGit.Binary.First", async () => await NavigateAsync("first"));
@@ -102,18 +108,27 @@ namespace SourceGit.Views
             App.BindText(_retry, ContentControl.ContentProperty, "BinaryDiff.Retry");
             _retry.Classes.Add("flat"); _retry.Click += (_, _) => Retry();
             toolbar.Children.Add(_retry);
-            Grid.SetRow(toolbar, 1); root.Children.Add(toolbar);
-            var titles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-            titles.Children.Add(_oldTitle); Grid.SetColumn(_newTitle, 1); titles.Children.Add(_newTitle);
-            Grid.SetRow(titles, 2); root.Children.Add(titles);
-            var content = _hex = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*,Auto") };
-            content.Children.Add(_left);
-            var divider = new Border(); divider.Bind(BackgroundProperty, new DynamicResourceExtension("Brush.Border1"));
-            Grid.SetColumn(divider, 1); content.Children.Add(divider);
-            Grid.SetColumn(_right, 2); content.Children.Add(_right);
-            Grid.SetColumn(_scroll, 3); content.Children.Add(_scroll);
-            Grid.SetRow(content, 3); root.Children.Add(content);
-            Grid.SetRow(_office, 3);
+            _actions.Children.Add(toolbar);
+            _titles.Children.Add(_oldTitle);
+            Grid.SetColumn(_newTitle, 2);
+            _titles.Children.Add(_newTitle);
+            Grid.SetRow(_titles, 1);
+            root.Children.Add(_titles);
+            var content = _hex = new CompareSplitGrid { ColumnDefinitions = new ColumnDefinitions("*,8,*"), Divider = true };
+            var left = new DockPanel();
+            var right = new DockPanel();
+            var mirror = CompareSplitGrid.Mirror(_scroll);
+            DockPanel.SetDock(mirror, Dock.Right);
+            DockPanel.SetDock(_scroll, Dock.Right);
+            left.Children.Add(mirror);
+            left.Children.Add(_left);
+            right.Children.Add(_scroll);
+            right.Children.Add(_right);
+            content.Children.Add(left);
+            Grid.SetColumn(right, 2);
+            content.Children.Add(right);
+            Grid.SetRow(content, 2); root.Children.Add(content);
+            Grid.SetRow(_office, 2);
             root.Children.Add(_office);
             Content = root;
             _scroll.PropertyChanged += (_, e) =>
@@ -145,11 +160,25 @@ namespace SourceGit.Views
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
             if (_separateWindowButton != null) _separateWindowButton.IsVisible = TopLevel.GetTopLevel(this) is not InternalDiffWindow;
+            if (this.FindAncestorOfType<FileCompareView>() is { } local)
+            {
+                _root.Children.Remove(_actions);
+                _mode.Margin = new Thickness(4, 0);
+                _mode.Padding = new Thickness(8, 3);
+                _mode.Classes.Set("flat", true);
+                local.Actions.Children.Add(_actions);
+            }
+            else if (_actions.Parent == null) _root.Children.Add(_actions);
             base.OnAttachedToVisualTree(e); _attached = true; App.LocaleChanged += RefreshLocalizedLabels; Reload();
         }
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
-            _attached = false; App.LocaleChanged -= RefreshLocalizedLabels; Stop(); base.OnDetachedFromVisualTree(e);
+            _attached = false; App.LocaleChanged -= RefreshLocalizedLabels; Stop();
+            if (_actions.Parent is StackPanel external)
+            {
+                external.Children.Remove(_actions);
+            }
+            base.OnDetachedFromVisualTree(e);
         }
         protected override void OnDataContextChanged(EventArgs e)
         {
@@ -159,8 +188,17 @@ namespace SourceGit.Views
         private void RefreshLocalizedLabels()
         {
             if (DataContext is not Models.BinaryDiff diff) return;
-            _oldTitle.Text = App.Text("TreeGit.Binary.OldPrefix") + Label(diff.OldRevision, diff.NewRevision) + " · " + DisplayPath(diff.OldFilePath);
-            _newTitle.Text = App.Text("TreeGit.Binary.NewPrefix") + Label(diff.NewRevision) + " · " + Native.OS.FormatLocalPath(diff.FilePath);
+            _titles.IsVisible = _actions.Parent == _root;
+            if (diff.IsFilePair)
+            {
+                _oldTitle.Text = App.Text("FileCompare.Left") + " · " + System.IO.Path.GetFileName(diff.OldFilePath);
+                _newTitle.Text = App.Text("FileCompare.Right") + " · " + System.IO.Path.GetFileName(diff.FilePath);
+            }
+            else
+            {
+                _oldTitle.Text = App.Text("TreeGit.Binary.OldPrefix") + Label(diff.OldRevision, diff.NewRevision) + " · " + DisplayPath(diff.OldFilePath);
+                _newTitle.Text = App.Text("TreeGit.Binary.NewPrefix") + Label(diff.NewRevision) + " · " + Native.OS.FormatLocalPath(diff.FilePath);
+            }
             if (_officeStatus.IsVisible) ShowOfficeFailure();
             if (_mode.IsVisible) SetOfficeMode(_office.IsVisible);
             if (Status == "error")
@@ -168,7 +206,8 @@ namespace SourceGit.Views
             else if (_comparison is { } comparison)
             {
                 _summary.Text = _session.IsIndexed
-                    ? App.Text("TreeGit.Binary.Summary", comparison.OldSize, comparison.NewSize, comparison.DifferentBytes)
+                    ? _titles.IsVisible ? App.Text("TreeGit.Binary.Summary", comparison.OldSize, comparison.NewSize, comparison.DifferentBytes)
+                        : App.Text("FileCompare.Difference", comparison.DifferentBytes)
                     : App.Text("TreeGit.Binary.Indexing");
             }
             else _summary.Text = App.Text("TreeGit.Binary.Loading");
@@ -190,13 +229,19 @@ namespace SourceGit.Views
 
         private void SetOfficeMode(bool show)
         {
-            _officeTitle.IsVisible = _office.IsVisible = show;
+            _officeInfo.IsVisible = _office.IsVisible = show;
+            if (_office.Content is OfficeDiffView office) office.Actions.IsVisible = show;
             _summary.IsVisible = _toolbar.IsVisible = _hex.IsVisible = !show;
             _mode.Content = App.Text(show ? "Office.Hex" : "Office.Content");
         }
 
         private async void Stop()
         {
+            if (_office.Content is OfficeDiffView office)
+            {
+                _actions.Children.Remove(office.Actions);
+                _officeInfo.Children.Remove(office.Statistics);
+            }
             _office.Content = null;
             _officeFailure = null;
             _mode.IsVisible = _officeStatus.IsVisible = false;
@@ -223,8 +268,7 @@ namespace SourceGit.Views
             _session = session;
             _retry.IsVisible = false; _errorDetails = null;
             Status = "loading"; _summary.Text = App.Text("TreeGit.Binary.Loading");
-            _oldTitle.Text = App.Text("TreeGit.Binary.OldPrefix") + Label(diff.OldRevision, diff.NewRevision) + " · " + DisplayPath(diff.OldFilePath);
-            _newTitle.Text = App.Text("TreeGit.Binary.NewPrefix") + Label(diff.NewRevision) + " · " + Native.OS.FormatLocalPath(diff.FilePath);
+            RefreshLocalizedLabels();
             try
             {
                 var comparison = await session.Snapshots.WaitAsync(token);
@@ -241,13 +285,15 @@ namespace SourceGit.Views
                 Status = "ready";
                 RefreshLocalizedLabels();
                 var path = diff.FilePath == "/dev/null" ? diff.OldFilePath : diff.FilePath;
-                if (Models.OfficeComparison.Supports(path))
+                if (!diff.SkipOffice && Models.OfficeComparison.Supports(path))
                 {
                     try
                     {
                         var rows = await session.ReadOfficeAsync(comparison, path).WaitAsync(token);
                         if (_cancel != cancellation) return;
                         var extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
+                        var previousExtension = System.IO.Path.GetExtension(diff.OldFilePath)?.ToLowerInvariant();
+                        if (diff.IsFilePair && previousExtension is ".xls" or ".doc") extension = previousExtension;
                         var excel = extension is ".xls" or ".xlsx";
                         _officeTitle.Text = App.Text(extension switch
                         {
@@ -255,7 +301,10 @@ namespace SourceGit.Views
                             ".doc" => "Office.LegacyWord",
                             _ => excel ? "Office.Excel" : "Office.Word",
                         });
-                        _office.Content = new OfficeDiffView(rows, excel);
+                        var preview = new OfficeDiffView(rows, excel, diff.IsFilePair);
+                        _actions.Children.Insert(0, preview.Actions);
+                        _officeInfo.Children.Add(preview.Statistics);
+                        _office.Content = preview;
                         _mode.IsVisible = true;
                         SetOfficeMode(true);
                     }
@@ -409,16 +458,18 @@ namespace SourceGit.Views
         {
             private readonly CancellationTokenSource _lifetime = new();
             private Task _index;
+            private readonly string _previousPath;
             private Task<System.Collections.Generic.List<Models.OfficeRow>> _document;
 
             public Task<System.Collections.Generic.List<Models.OfficeRow>> ReadOfficeAsync(Models.BinaryComparison comparison, string path)
-                => _document ??= Task.Run(() => Models.OfficeComparison.Compare(comparison, path, _lifetime.Token), _lifetime.Token);
+                => _document ??= Task.Run(() => Models.OfficeComparison.Compare(comparison, path, _lifetime.Token, _previousPath), _lifetime.Token);
 
             private int _views = 1;
             public Task<Models.BinaryComparison> Snapshots { get; }
 
             public ComparisonSession(Models.BinaryDiff diff)
             {
+                _previousPath = diff.IsFilePair ? diff.OldFilePath : null;
                 Snapshots = Commands.BinarySnapshots.LoadAsync(diff, _lifetime.Token);
             }
             public bool IsIndexed => _index?.IsCompletedSuccessfully == true;

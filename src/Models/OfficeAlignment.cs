@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 
@@ -57,6 +59,8 @@ namespace SourceGit.Models
                 var result = new Dictionary<int, string>();
                 foreach (var (key, cell) in sheet)
                     result.TryAdd(columns ? key.Column : key.Row, cell.Value ?? cell.Formula ?? "");
+                if (!columns)
+                    foreach (var row in sheet.Layout.SizedRows) result.TryAdd(row, "");
                 return result;
             }
 
@@ -78,12 +82,34 @@ namespace SourceGit.Models
         {
             var columns = AlignAxis(a, b, true);
             var lines = AlignAxis(a, b, false, columns);
+            var start = rows.Count;
+            var pictures = a.Pictures.Count + b.Pictures.Count > 0;
+            if (pictures)
+                AddSheetPictures(rows, name, a, b, ref columns, ref lines);
             // Keep sparse sheets sparse even for distant coordinates.
             var oldCells = Map(a, true);
             var newCells = Map(b, false);
-            foreach (var pos in oldCells.Keys.Union(newCells.Keys).Order())
+            var resizedColumns = new HashSet<int>();
+            var defaultWidthReported = false;
+            var defaultHeightReported = false;
+            var positions = oldCells.Keys.Union(newCells.Keys).Concat(HeightChanges()).Order();
+            foreach (var pos in positions)
             {
                 token.ThrowIfCancellationRequested();
+                if (pos.Column < 0)
+                {
+                    var axis = lines[pos.Row];
+                    var before = a.Layout.Height(axis.Old);
+                    var after = b.Layout.Height(axis.New);
+                    var kind = a.Layout.HasHeight(axis.Old) || b.Layout.HasHeight(axis.New) ? "RowHeight" : "DefaultHeight";
+                    var label = axis.Old == axis.New ? axis.Old.ToString() : $"{axis.Old} → {axis.New}";
+                    rows.Add(new(name, label, Points(before), Points(after))
+                    {
+                        Kind = kind, Line = pos.Row + 1, OldRow = axis.Old, NewRow = axis.New,
+                        OldHeight = before, NewHeight = after,
+                    });
+                    continue;
+                }
                 var hasOld = oldCells.TryGetValue(pos, out var left);
                 var hasNew = newCells.TryGetValue(pos, out var right);
                 var line = lines[pos.Row];
@@ -92,25 +118,67 @@ namespace SourceGit.Models
                 var last = hasNew ? Address((line.New, col.New)) : null;
                 var address = first != null && last != null && first != last ? $"{first} → {last}" : first ?? last;
                 var formula = left.Formula != null || right.Formula != null;
+                var oldWidth = (col.Old == 0 ? b : a).Layout.Width(col.Old == 0 ? col.New : col.Old);
+                var newWidth = col.New == 0 ? oldWidth : b.Layout.Width(col.New);
+                var oldHeight = (line.Old == 0 ? b : a).Layout.Height(line.Old == 0 ? line.New : line.Old);
+                var newHeight = line.New == 0 ? oldHeight : b.Layout.Height(line.New);
                 if (formula) Add("  ƒx", left.Formula, right.Formula, "Formula");
-                if (left.Value != null || right.Value != null)
+                if (oldWidth != newWidth && resizedColumns.Add(pos.Column))
+                {
+                    var custom = a.Layout.HasWidth(col.Old) || b.Layout.HasWidth(col.New);
+                    if (custom || !defaultWidthReported)
+                        Add("", $"{oldWidth} px", $"{newWidth} px", custom ? "ColumnWidth" : "DefaultWidth");
+                    if (!custom) defaultWidthReported = true;
+                }
+                var styled = left.Style?.Key != right.Style?.Key && (hasOld && hasNew || left.Value == null && right.Value == null && !formula);
+                if (left.Value != null || right.Value != null || styled)
                 {
                     var typed = left.Value != null && right.Value != null && left.Type != right.Type;
+                    var equivalent = left.Type == "n" && right.Type == "n" && left.Value != right.Value &&
+                        decimal.TryParse(left.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
+                        decimal.TryParse(right.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var y) && x == y &&
+                        double.TryParse(left.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var dx) &&
+                        double.TryParse(right.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var dy) && dx == dy;
                     Add(formula ? "  ⓥ" : "", typed ? $"[{left.Type}] {left.Value}" : left.Value,
-                        typed ? $"[{right.Type}] {right.Value}" : right.Value, "Content");
+                        typed ? $"[{right.Type}] {right.Value}" : equivalent ? left.Value : right.Value, styled ? "Format" : "Content");
                 }
                 if (left.Comment != null || right.Comment != null)
                     Add("", left.Comment, right.Comment, "Comment");
-                if (left.Style != right.Style && (hasOld && hasNew || left.Value == null && right.Value == null && !formula))
-                    Add("", left.Style ?? "—", right.Style ?? "—", "Format");
 
                 void Add(string suffix, string before, string after, string kind) =>
                     rows.Add(new(name, address + suffix, before, after)
                     {
                         Line = pos.Row + 1, Column = pos.Column + 1, Kind = kind,
                         OldCellValue = left.Value, NewCellValue = right.Value,
+                        OldStyle = left.Style, NewStyle = right.Style,
+                        OldWidth = oldWidth, NewWidth = newWidth, OldHeight = oldHeight, NewHeight = newHeight,
                         OldRow = line.Old, NewRow = line.New, OldColumn = col.Old, NewColumn = col.New,
                     });
+            }
+
+            if (pictures)
+            {
+                var ordered = rows.GetRange(start, rows.Count - start).OrderBy(r => r.Line).ThenBy(r => r.Column).ToArray();
+                rows.RemoveRange(start, rows.Count - start);
+                rows.AddRange(ordered);
+            }
+
+            static string Points(double pixels) => (pixels * .75).ToString("0.###", CultureInfo.InvariantCulture) + " pt";
+
+            IEnumerable<(int Row, int Column)> HeightChanges()
+            {
+                for (var n = 0; n < lines.Length; n++)
+                {
+                    var axis = lines[n];
+                    if (axis.Old == 0 || axis.New == 0) continue;
+                    if (Math.Abs(a.Layout.Height(axis.Old) - b.Layout.Height(axis.New)) < .001) continue;
+                    if (!a.Layout.HasHeight(axis.Old) && !b.Layout.HasHeight(axis.New))
+                    {
+                        if (defaultHeightReported) continue;
+                        defaultHeightReported = true;
+                    }
+                    yield return (n, -1);
+                }
             }
 
             Dictionary<(int Row, int Column), Cell> Map(Sheet sheet, bool old)

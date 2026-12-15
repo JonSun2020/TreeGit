@@ -45,6 +45,8 @@ namespace SourceGit.Models
             {
                 var slash = source.LastIndexOf('/') + 1;
                 var rels = source[..slash] + "_rels/" + source[slash..] + ".rels";
+                // Some writers store the rich-value relationship part with a leading slash.
+                if (_zip.GetEntry(rels) == null && _zip.GetEntry("/" + rels) != null) rels = "/" + rels;
                 foreach (var entry in Elements(rels, "Relationship", true))
                 {
                     if (Attribute(entry, "TargetMode") == "External") continue;
@@ -106,14 +108,10 @@ namespace SourceGit.Models
                             cells[address] = cell with { Comment = Join([author + " · " + PlainText(note)]) };
                         }
                     }
-                    else if (type is "drawing" or "oleObject" or "package" or "chart" or "pivotTable")
-                    {
+                    else if (type == "drawing")
+                        ReadDrawing(part, cells, objects);
+                    else if (type is "oleObject" or "package" or "chart" or "pivotTable")
                         objects.Add(ObjectDigest(part));
-                        if (type == "drawing")
-                            foreach (var child in Relationships(part))
-                                if (child.Type is "chart" or "image" or "diagramData" or "oleObject")
-                                    objects.Add(ObjectDigest(child.Part));
-                    }
                 }
                 // Threaded notes also ship with a compatibility comment. Prefer the
                 // actual conversation for those cells, regardless of relationship order.

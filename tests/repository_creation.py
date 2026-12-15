@@ -212,7 +212,9 @@ try:
                      if any(item['name']=='ThirdPartyIntegrationMenu' for item in h['items']))
     probe('enter',tools_index);probe('press',tools_index);probe('release',tools_index)
     items=probe()['headers'][tools_index]['items']
-    check('Tools contains third-party integration, MCP and SSH helpers',len(items)==3 and sum(item['name']=='ThirdPartyIntegrationMenu' for item in items)==1)
+    check('Tools contains file comparison, third-party integration, MCP and SSH helpers',
+          len(items)==4 and items[0]['name']=='FileCompareMenu' and
+          sum(item['name']=='ThirdPartyIntegrationMenu' for item in items)==1)
     probe('outside_content');tool('ui_command',repo=str(repo),command='repository_settings')
     wait(lambda:any(d['type']=='RepositorySettings' for d in tool('ui_state')['dialogs']))
     click('RepositorySettingsCredentials',window='active')

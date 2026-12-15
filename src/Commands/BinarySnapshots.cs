@@ -10,6 +10,13 @@ namespace SourceGit.Commands
     {
         public static async Task<Models.BinaryComparison> LoadAsync(Models.BinaryDiff diff, CancellationToken token)
         {
+            if (diff.IsFilePair)
+            {
+                // An explicit pair has no repository root or missing side. Stream
+                // large inputs directly instead of duplicating them on the system drive.
+                return await Task.Run(() => new Models.BinaryComparison(diff.OldFilePath, diff.FilePath,
+                    shareForLocalPreview: true), token).ConfigureAwait(false);
+            }
             var folder = Path.Combine(Path.GetTempPath(), "TreeGit-binary-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try

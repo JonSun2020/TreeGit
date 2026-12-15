@@ -43,10 +43,10 @@
         </DataTemplate>
 
         <DataTemplate DataType="vm:TwoSideTextDiff">
-          <Grid>
+          <v:CompareSplitGrid Divider="True">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" MinWidth="100"/>
-              <ColumnDefinition Width="3"/>
+              <ColumnDefinition Width="8"/>
               <ColumnDefinition Width="*" MinWidth="100"/>
               <ColumnDefinition Width="1" MinWidth="1" MaxWidth="1"/>
               <ColumnDefinition Width="12" MinWidth="12" MaxWidth="12"/>
@@ -72,15 +72,6 @@
                                            ShowHiddenSymbols="{Binding $parent[v:DiffView].Settings.ShowHiddenSymbolsInDiffView}"
                                            SelectedChunk="{Binding SelectedChunk, Mode=TwoWay}"
                                            BlockNavigation="{Binding BlockNavigation, Mode=OneWay}"/>
-
-            <!-- Splitter -->
-            <GridSplitter Grid.Column="1"
-                          MinWidth="1"
-                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                          Background="Transparent"
-                          BorderThickness="1,0,0,0"
-                          BorderBrush="{DynamicResource Brush.Border2}"
-                          Focusable="False"/>
 
             <v:SingleSideTextDiffPresenter Grid.Column="2"
                                            IsOld="False"
@@ -109,7 +100,7 @@
                                    DisplayRange="{Binding DisplayRange, Mode=OneWay}"
                                    AddedLineBrush="{DynamicResource Brush.Diff.AddedBG}"
                                    DeletedLineBrush="{DynamicResource Brush.Diff.DeletedBG}"/>
-          </Grid>
+          </v:CompareSplitGrid>
         </DataTemplate>
       </ContentControl.DataTemplates>
     </ContentControl>

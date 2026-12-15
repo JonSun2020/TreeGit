@@ -17,49 +17,62 @@ namespace SourceGit.Views
         {
             ItemTemplate = new FuncDataTemplate<OfficeRow>((row, _) => RenderRow(row)),
         };
+        internal WrapPanel Actions { get; } = new() { Margin = new Thickness(4, 2) };
+        internal TextBlock Statistics { get; } = new()
+        {
+            Name = "OfficeStatistics", Margin = new Thickness(8, 4),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
+        };
         private readonly OfficeSheetGrid _grid;
-        private readonly ComboBox _sheets = new() { Name = "OfficeSheets", MaxWidth = 200, Margin = new Thickness(4) };
-        private readonly ComboBox _scope = new() { Name = "OfficeScope", Margin = new Thickness(4) };
-        private readonly ComboBox _filter = new() { Name = "OfficeFilter", Margin = new Thickness(4) };
+        private readonly OfficeWordPages _pages;
+        private readonly CompactComboBox _sheets = Selector("OfficeSheets", 90, 128);
+        private readonly CompactComboBox _scope = Selector("OfficeScope", 80);
+        private readonly CompactComboBox _filter = Selector("OfficeFilter", 78);
+
+        private static CompactComboBox Selector(string name, double min, double max = double.PositiveInfinity) => new()
+        {
+            Name = name, MinWidth = min, MaxWidth = max, Margin = new Thickness(3, 2), Padding = new Thickness(5, 2, 2, 2),
+        };
         private readonly string[] _kinds;
         private string _statistics;
-        private readonly TextBlock _count = new() { Margin = new Thickness(8, 4), TextWrapping = TextWrapping.Wrap };
         private readonly Button _previous;
         private readonly Button _next;
+        private readonly bool _missingThumbnail;
         private readonly List<OfficeRow> _rows;
         private OfficeRow[] _visible = [];
         private int[] _changes = [];
 
-        public OfficeDiffView(List<OfficeRow> rows, bool excel)
+        public OfficeDiffView(List<OfficeRow> rows, bool excel, bool localPair = false)
         {
             _rows = rows;
-            RowDefinitions = new RowDefinitions("Auto,Auto,*");
-            var bar = new WrapPanel { Margin = new Thickness(4, 2) };
+            _missingThumbnail = rows.Any(r => r.MissingThumbnail);
+            var bar = Actions;
+            if (localPair)
+                bar.Margin = new Thickness(4, 0);
             _sheets.IsVisible = excel;
             bar.Children.Add(_sheets);
-            if (excel)
+            if (excel || rows.Any(r => r.OldLayout != null || r.NewLayout != null))
             {
-                _grid = new OfficeSheetGrid(rows, SelectRow);
-                var mode = new ComboBox
-                {
-                    Name = "OfficeLayout", Margin = new Thickness(4),
-                    ItemsSource = new[] { App.Text("Office.Grid"), App.Text("Office.List") }, SelectedIndex = 0,
-                };
+                Control preview;
+                if (excel) preview = _grid = new OfficeSheetGrid(rows, SelectRow);
+                else preview = _pages = new OfficeWordPages(SelectRow);
+                var mode = Selector(excel ? "OfficeLayout" : "OfficeWordLayout", 56);
+                mode.ItemsSource = new[] { App.Text(excel ? "Office.Grid" : "Office.Pages"), App.Text("Office.List") };
+                mode.SelectedIndex = 0;
                 bar.Children.Add(mode);
-                SetRow(_grid, 2);
-                Children.Add(_grid);
+                Children.Add(preview);
                 _list.IsVisible = false;
                 mode.SelectionChanged += (_, _) =>
                 {
-                    _grid.IsVisible = mode.SelectedIndex == 0;
-                    _list.IsVisible = !_grid.IsVisible;
+                    preview.IsVisible = mode.SelectedIndex == 0;
+                    _list.IsVisible = !preview.IsVisible;
                     if (_list.SelectedIndex >= 0) SelectRow(_list.SelectedIndex);
                 };
             }
             _scope.ItemsSource = new[] { App.Text("Office.OnlyChanges"), App.Text("Office.Context"), App.Text("App.ShowAll") };
-            _scope.SelectedIndex = 1;
+            _scope.SelectedIndex = localPair && !rows.Any(r => r.Changed) ? 2 : 1;
             bar.Children.Add(_scope);
-            _kinds = excel ? ["All", "Content", "Formula", "Format", "Comment", "Object"] :
+            _kinds = excel ? ["All", "Content", "Formula", "Format", "Comment", "Object", "Picture"] :
                 ["All", "Content", "Picture", "Format", "Comment", "Revision", "Object"];
             _filter.ItemsSource = _kinds.Select(key => App.Text("Office.Filter" + key)).ToArray();
             _filter.SelectedIndex = 0;
@@ -68,14 +81,19 @@ namespace SourceGit.Views
             _next = AddButton("TreeGit.Binary.Next", 1);
             if (excel)
                 bar.Children.Add(new TextBlock { [!TextBlock.TextProperty] = App.TextBinding("Office.Legend"), Margin = new Thickness(8, 5) });
-            Children.Add(bar);
-            SetRow(_count, 1);
-            Children.Add(_count);
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
-            SetRow(_list, 2);
             Children.Add(_list);
+            var tracks = CompareSplitGrid.ForList(_list);
+            tracks[!IsVisibleProperty] = _list[!IsVisibleProperty];
+            Children.Add(tracks);
             _sheets.ItemsSource = new[] { App.Text("Office.AllSheets") }.Concat(rows.Select(r => r.Group).Distinct()).ToArray();
             _sheets.SelectedIndex = 0;
+            _sheets.ItemTemplate = new FuncDataTemplate<string>((name, _) =>
+            {
+                var label = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis };
+                ToolTip.SetTip(label, name);
+                return label;
+            });
             _sheets.SelectionChanged += (_, _) => RefreshRows();
             _scope.SelectionChanged += (_, _) => RefreshRows();
             _filter.SelectionChanged += (_, _) => RefreshRows();
@@ -98,8 +116,9 @@ namespace SourceGit.Views
             var sheet = _sheets.SelectedIndex > 0 ? _sheets.SelectedItem as string : null;
             var category = _filter.SelectedIndex <= 0 ? null : _kinds[_filter.SelectedIndex];
             var selected = _list.SelectedItem as OfficeRow;
-            var source = _rows.Where(r => (sheet == null || r.Group == sheet) &&
-                (category == null || r.Kind == category || (_scope.SelectedIndex != 0 && r.Kind == "Content" && !r.Changed))).ToArray();
+            var source = _rows.Where(r => r.Kind != "Track" && (sheet == null || r.Group == sheet) &&
+                (category == null || r.Kind == category || (category == "Format" && (r.IsHeight || r.IsWidth)) ||
+                 (category == "Content" && r.Kind == "Format" && r.Before != r.After) || (_scope.SelectedIndex != 0 && r.Kind == "Content" && !r.Changed))).ToArray();
             var changes = source.Where(r => r.Changed).ToArray();
             var added = changes.Count(r => r.Before == null);
             var removed = changes.Count(r => r.After == null);
@@ -112,12 +131,13 @@ namespace SourceGit.Views
             };
             _changes = Enumerable.Range(0, _visible.Length).Where(i => _visible[i].Changed).ToArray();
             _grid?.SetRows(_visible);
+            _pages?.SetRows(_visible);
             _list.ItemsSource = _visible;
             _previous.IsEnabled = _next.IsEnabled = _changes.Length > 0;
             if (_changes.Length > 0)
             {
                 var index = Array.IndexOf(_visible, selected);
-                SelectRow(index >= 0 ? index : _changes[0]);
+                SelectRow(index >= 0 && _visible[index].Changed ? index : _changes[0]);
             }
             UpdatePosition();
         }
@@ -129,7 +149,10 @@ namespace SourceGit.Views
             var result = new List<OfficeRow>();
             foreach (var group in source.GroupBy(r => r.Group))
             {
-                var lines = group.Where(r => r.Changed).Select(r => r.Line).Distinct().ToArray();
+                // Excel pictures occupy the sheet even when their anchor is outside
+                // the changed cells' context. Keep those anchors out of navigation.
+                var lines = group.Where(r => r.Changed || r.OldPicture != null || r.NewPicture != null)
+                    .Select(r => r.Line).Distinct().ToArray();
                 var next = 0;
                 var last = -1;
                 foreach (var row in group)
@@ -158,38 +181,31 @@ namespace SourceGit.Views
             _list.SelectedIndex = index;
             if (_list.IsVisible) _list.ScrollIntoView(index);
             _grid?.Select(index);
+            if (_pages?.IsVisible == true) _pages.Select(index);
         }
 
         private void UpdatePosition()
         {
             var i = Array.BinarySearch(_changes, _list.SelectedIndex);
-            _count.Text = _changes.Length == 0 ? App.Text("Office.NoChanges") :
+            Statistics.Text = _changes.Length == 0 ? App.Text("Office.NoChanges") :
                 App.Text("Office.Position", i < 0 ? "–" : (i + 1).ToString(), _changes.Length) + "    " + _statistics;
+            if (_missingThumbnail) Statistics.Text += "    " + App.Text("Office.ImageWarning");
         }
 
-        internal static string FormatLabel(string value)
+        internal static Grid RenderRow(OfficeRow row)
         {
-            if (value == null) return null;
-            if (value == "—") return App.Text("Office.Style.Default");
-            return System.Text.RegularExpressions.Regex.Replace(value,
-                @"(?<!\S)(b|i|u|strike|sz|color|highlight|rFonts|name|jc|pStyle|rStyle|shd|alignment|fgColor|bgColor|patternFill|numFmt)(?=\(|=|\s|$)",
-                match => App.Text("Office.Style." + match.Value));
-        }
-
-        private static Grid RenderRow(OfficeRow row)
-        {
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+            var grid = new CompareSplitGrid { ColumnDefinitions = new ColumnDefinitions("*,8,*") };
             // Avalonia clears the item before detaching its recycled presenter.
             if (row == null) return grid;
             if (row.Kind == "Gap")
             {
                 var gap = new TextBlock { Text = "⋯", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
-                SetColumnSpan(gap, 2);
+                SetColumnSpan(gap, 3);
                 grid.Children.Add(gap);
                 return grid;
             }
-            var left = row.Kind == "Format" ? FormatLabel(row.Before) : row.Before;
-            var right = row.Kind == "Format" ? FormatLabel(row.After) : row.After;
+            var left = row.Kind == "Format" ? row.OldStyle?.Display(row.Before) ?? row.Before : row.Before;
+            var right = row.Kind == "Format" ? row.NewStyle?.Display(row.After) ?? row.After : row.After;
             Add(0, left, right, "Deleted");
             Add(1, right, left, "Added");
             return grid;
@@ -198,25 +214,38 @@ namespace SourceGit.Views
             {
                 var panel = new StackPanel { Margin = new Thickness(8, 4) };
                 var location = row.Location;
+                if (row.Kind == "Picture" && row.Group.Length > 0)
+                {
+                    var picture = column == 0 ? row.OldPicture : row.NewPicture;
+                    location = picture == null ? "—" : OfficeComparison.Address((picture.Row, picture.Column));
+                }
                 var arrow = location.IndexOf(" → ", StringComparison.Ordinal);
                 if (arrow >= 0)
                 {
                     var suffix = location.IndexOf("  ", arrow + 3, StringComparison.Ordinal);
                     location = column == 0 ? location[..arrow] + (suffix < 0 ? "" : location[suffix..]) : location[(arrow + 3)..];
                 }
+                if (row.IsHeight) location = App.Text("Office.RowLabel", location) + "  ·  " + App.Text("Office." + row.Kind);
+                if (row.IsWidth) location += "  ·  " + App.Text("Office." + row.Kind);
                 if (row.Group.Length > 0) location = row.Group + "  ·  " + location;
-                if (row.Kind is "Format" or "Picture" or "Comment" or "Revision" or "Object") location += "  ·  " + App.Text("Office.Filter" + row.Kind);
+                if (row.Kind is "Picture" or "Comment" or "Revision" or "Object") location += "  ·  " + App.Text("Office.Filter" + row.Kind);
                 var mark = !row.Changed || text == null ? "" : column == 0 ? "−  " : "+  ";
                 panel.Children.Add(new TextBlock { Text = mark + location, Opacity = 0.8, FontSize = 11, TextWrapping = TextWrapping.Wrap });
                 var content = new TextBlock { TextWrapping = TextWrapping.Wrap };
                 panel.Children.Add(content);
                 var cell = new Border { Child = panel, Margin = new Thickness(1) };
-                if (text == null) content.Text = "—";
+                if (row.Kind == "Format")
+                {
+                    cell.Bind(Border.BackgroundProperty, new DynamicResourceExtension($"Brush.Diff.{style}BG"));
+                    OfficeAppearance.Render(content, text ?? "", column == 0 ? row.OldStyle : row.NewStyle);
+                }
+                else if (text == null) content.Text = "—";
                 else if (row.Kind == "Picture")
                 {
                     var bytes = column == 0 ? row.OldImage : row.NewImage;
                     if (row.Changed) cell.Bind(Border.BackgroundProperty, new DynamicResourceExtension($"Brush.Diff.{style}BG"));
-                    content.Text = (bytes == null ? App.Text("Office.NoThumbnail") + " · " : "") + "SHA-256  " + text[..12];
+                    content.Text = (bytes == null ? App.Text("Office.NoThumbnail") + " · " : "") +
+                        (row.Group.Length > 0 ? text : "SHA-256  " + text[..12]);
                     if (bytes != null)
                     {
                         var image = new Image { MaxHeight = 180, Stretch = Stretch.Uniform };
@@ -244,7 +273,7 @@ namespace SourceGit.Views
                     content.Inlines.Add(highlight);
                     content.Inlines.Add(new Run(text[end..]));
                 }
-                SetColumn(cell, column);
+                SetColumn(cell, column * 2);
                 grid.Children.Add(cell);
             }
         }
