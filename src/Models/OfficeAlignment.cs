@@ -99,6 +99,8 @@ namespace SourceGit.Models
                     Add(formula ? "  ⓥ" : "", typed ? $"[{left.Type}] {left.Value}" : left.Value,
                         typed ? $"[{right.Type}] {right.Value}" : right.Value, "Content");
                 }
+                if (left.Comment != null || right.Comment != null)
+                    Add("", left.Comment, right.Comment, "Comment");
                 if (left.Style != right.Style && (hasOld && hasNew || left.Value == null && right.Value == null && !formula))
                     Add("", left.Style ?? "—", right.Style ?? "—", "Format");
 

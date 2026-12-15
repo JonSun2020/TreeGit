@@ -1455,6 +1455,13 @@
   <x:String x:Key="Text.Office.Style.numFmt" xml:space="preserve">數字格式</x:String>
   <x:String x:Key="Text.Office.Grid" xml:space="preserve">表格</x:String>
   <x:String x:Key="Text.Office.List" xml:space="preserve">清單</x:String>
+  <x:String x:Key="Text.Office.FilterComment" xml:space="preserve">註解</x:String>
+  <x:String x:Key="Text.Office.FilterRevision" xml:space="preserve">修訂</x:String>
+  <x:String x:Key="Text.Office.FilterObject" xml:space="preserve">嵌入物件</x:String>
+  <x:String x:Key="Text.Office.LegacyExcel" xml:space="preserve">Excel 97–2003 · 僅比對儲存格值與公式摘要</x:String>
+  <x:String x:Key="Text.Office.LegacyWord" xml:space="preserve">Word 97–2003 · 僅比對本文</x:String>
+  <x:String x:Key="Text.Office.LegacyUnsupported" xml:space="preserve">此舊版文件的內部結構暫不支援。</x:String>
+  <x:String x:Key="Text.Office.ObjectLimit" xml:space="preserve">嵌入物件合計超過 32 MiB。</x:String>
   <x:String x:Key="Text.Office.Context" xml:space="preserve">上下文 ±3</x:String>
   <x:String x:Key="Text.Office.FilterAll" xml:space="preserve">全部類型</x:String>
   <x:String x:Key="Text.Office.FilterContent" xml:space="preserve">文字與數值</x:String>

@@ -141,7 +141,7 @@ namespace SourceGit.Views
                     _width = Math.Max(_width, _columns[row.Group].Length);
                     if (i > 0) _lines.Add((i, true));
                 }
-                if (sheetStart || row.Line != items[i - 1].Line) _lines.Add((i, false));
+                if (sheetStart || row.Column == 0 || row.Line != items[i - 1].Line) _lines.Add((i, false));
                 var line = _lineFor[i] = _lines.Count - 1;
                 var key = (line, row.Column);
                 if (!_cells.TryGetValue(key, out var previous) || (!_items[previous].Changed && row.Changed))
@@ -181,7 +181,7 @@ namespace SourceGit.Views
                 var old = i == 0;
                 var value = Value(row, old) ?? "—";
                 var saved = old ? row.OldCellValue : row.NewCellValue;
-                if (row.Kind == "Format" && saved != null) value = saved + "   ·   " + value;
+                if ((row.Kind is "Format" or "Comment") && saved != null) value = saved + "   ·   " + value;
                 if (row.Kind == "Formula" && saved != null) value += "     ⓥ " + saved;
                 var col = old ? row.OldColumn : row.NewColumn;
                 var number = old ? row.OldRow : row.NewRow;
@@ -200,6 +200,7 @@ namespace SourceGit.Views
             return item.Kind switch
             {
                 "Formula" => "=" + value,
+                "Comment" or "Object" => App.Text("Office.Filter" + item.Kind) + " · " + value,
                 "Format" => App.Text("Office.FilterFormat") + " · " + OfficeDiffView.FormatLabel(value),
                 _ => value,
             };
@@ -281,10 +282,10 @@ namespace SourceGit.Views
                         var active = onLine && current.Column == col;
                         var item = active ? current : _cells.TryGetValue((n, col), out var index) ? _items[index] : null;
                         var value = item == null ? null : Value(item, old);
-                        if (item?.Kind == "Format")
+                        if (item?.Kind is "Format" or "Comment")
                         {
                             var saved = old ? item.OldCellValue : item.NewCellValue;
-                            value = saved == null ? App.Text("Office.FilterFormat") : saved + "  ◢";
+                            value = saved == null ? App.Text("Office.Filter" + item.Kind) : saved + "  ◢";
                         }
                         var padding = lineNumber == 0 || col <= cols.Length && (old ? cols[col - 1].OldColumn : cols[col - 1].NewColumn) == 0;
                         var changed = item?.Changed == true && value != null;

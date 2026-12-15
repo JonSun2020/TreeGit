@@ -35,19 +35,22 @@ namespace SourceGit.Models
     internal static partial class OfficeComparison
     {
         private const int MaxEntries = 100000;
-        private readonly record struct Block(string Location, string Text, string Style, Picture[] Pictures);
-        private readonly record struct Cell(string Type, string Value, string Formula, string Style);
-        private sealed class Sheet : SortedDictionary<(int Row, int Column), Cell> { }
+        private readonly record struct Block(string Location, string Text, string Style, Picture[] Pictures, string Comment = null, string Revision = null, string Objects = null);
+        private readonly record struct Cell(string Type, string Value, string Formula, string Style, string Comment = null);
+        private sealed class Sheet : SortedDictionary<(int Row, int Column), Cell>
+        {
+            public string Objects { get; set; }
+        }
 
-        public static bool Supports(string path) => Path.GetExtension(path).ToLowerInvariant() is ".docx" or ".xlsx";
+        public static bool Supports(string path) => Path.GetExtension(path).ToLowerInvariant() is ".docx" or ".xlsx" or ".doc" or ".xls";
 
         public static List<OfficeRow> Compare(BinaryComparison snapshot, string path, CancellationToken token)
         {
             var rows = new List<OfficeRow>();
-            if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
+            if (Path.GetExtension(path).ToLowerInvariant() is ".docx" or ".doc")
             {
-                var a = Read(true, p => p.Word());
-                var b = Read(false, p => p.Word());
+                var a = Read(true, p => p.Word(), p => p.Word());
+                var b = Read(false, p => p.Word(), p => p.Word());
                 var pairs = MergeConflictComparison.AlignLines(Keys(a), Keys(b));
                 var line = 0;
                 foreach (var (i, j) in pairs)
@@ -63,6 +66,15 @@ namespace SourceGit.Models
                     if (i >= 0 && j >= 0 && left.Style != right.Style)
                         rows.Add(new("", location, left.Style ?? "—", right.Style ?? "—") { Line = line, Kind = "Format" });
                     ComparePictures(rows, location, line, left.Pictures, right.Pictures);
+                    Detail("Comment", left.Comment, right.Comment);
+                    Detail("Revision", left.Revision, right.Revision);
+                    Detail("Object", left.Objects, right.Objects);
+
+                    void Detail(string kind, string before, string after)
+                    {
+                        if (before != null || after != null)
+                            rows.Add(new("", location, before, after) { Line = line, Kind = kind });
+                    }
                 }
                 return rows;
 
@@ -70,8 +82,8 @@ namespace SourceGit.Models
                     blocks.Select(b => b.Location[0] + b.Text).ToArray();
             }
 
-            var oldBook = Read(true, p => p.Excel());
-            var newBook = Read(false, p => p.Excel());
+            var oldBook = Read(true, p => p.Excel(), p => p.Excel());
+            var newBook = Read(false, p => p.Excel(), p => p.Excel());
             foreach (var name in oldBook.Keys.Union(newBook.Keys))
             {
                 oldBook.TryGetValue(name, out var a);
@@ -80,11 +92,13 @@ namespace SourceGit.Models
                     rows.Add(new(name, "▦", a == null ? null : name, b == null ? null : name));
                 a ??= new();
                 b ??= new();
+                if (a.Objects != null || b.Objects != null)
+                    rows.Add(new(name, "▦", a.Objects, b.Objects) { Kind = "Object" });
                 CompareSheet(rows, name, a, b, token);
             }
             return rows;
 
-            T Read<T>(bool old, Func<Package, T> parse) where T : new()
+            T Read<T>(bool old, Func<Package, T> parse, Func<LegacyOffice, T> legacy) where T : new()
             {
                 token.ThrowIfCancellationRequested();
                 if (!(old ? snapshot.OldExists : snapshot.NewExists)) return new T();
@@ -98,8 +112,11 @@ namespace SourceGit.Models
                     {
                         // A compound container alone may be an old .doc/.xls with the wrong extension.
                         bool HasStream(string name) => bytes.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(name + "\0")) >= 0;
-                        throw new OfficePreviewException(old, HasStream("EncryptionInfo") && HasStream("EncryptedPackage")
-                            ? "Encrypted" : "Compound");
+                        if (HasStream("EncryptionInfo") && HasStream("EncryptedPackage"))
+                            throw new OfficePreviewException(old, "Encrypted");
+                        if (Path.GetExtension(path).ToLowerInvariant() is ".doc" or ".xls")
+                            return legacy(new LegacyOffice(bytes, old, token));
+                        throw new OfficePreviewException(old, "Compound");
                     }
                     using var package = new Package(bytes, old, token);
                     return parse(package);
@@ -161,6 +178,9 @@ namespace SourceGit.Models
                 var root = tag switch
                 {
                     "p" => "document",
+                    "comment" or "author" => "comments",
+                    "threadedComment" => "ThreadedComments",
+                    "person" => "personList",
                     "Relationship" => "Relationships",
                     "si" => "sst",
                     "sheet" => "workbook",
@@ -200,6 +220,8 @@ namespace SourceGit.Models
                     .Where(e => (string)e.Attribute("TargetMode") != "External" &&
                         ((string)e.Attribute("Type"))?.EndsWith("/image", StringComparison.Ordinal) == true)
                     .ToDictionary(e => (string)e.Attribute("Id"), e => (string)e.Attribute("Target"));
+                var comments = Elements("word/comments.xml", "comment", true).ToDictionary(
+                    e => Attribute(e, "id"), e => Attribute(e, "author") + " · " + PlainText(e));
                 var result = new List<Block>();
                 var paragraph = 0;
                 var table = 0;
@@ -237,7 +259,13 @@ namespace SourceGit.Models
                     void Add(string location, string value, XElement source)
                     {
                         if (value.Length > 65536) throw new OfficePreviewException(old, "TextLimit");
-                        result.Add(new(location, value, WordStyle(source), Pictures(source, targets)));
+                        var notes = source.Descendants(w + "commentReference")
+                            .Select(e => comments.GetValueOrDefault(Attribute(e, "id"))).Where(t => t != null);
+                        var revisions = source.Descendants().Where(e => e.Name.Namespace == w &&
+                            e.Name.LocalName is "ins" or "del" or "moveFrom" or "moveTo" or "rPrChange" or "pPrChange")
+                            .Select(e => $"{RevisionMark(e.Name.LocalName)} {Attribute(e, "author")} {Attribute(e, "date")} · {PlainText(e)}");
+                        result.Add(new(location, value, WordStyle(source), Pictures(source, targets),
+                            Join(notes), Join(revisions), WordObjects(source)));
                     }
                 }
                 return result;
@@ -287,6 +315,7 @@ namespace SourceGit.Models
                         if (_textRemaining < 0) throw new OfficePreviewException(old, "ExpandedLimit");
                         cells.Add(ParseAddress(Required(c, "r")), new(type, value, expression, style));
                     }
+                    ReadSheetDetails(part, cells);
                 }
                 if (book.Count == 0) throw new InvalidDataException();
                 return book;

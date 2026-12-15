@@ -247,8 +247,14 @@ namespace SourceGit.Views
                     {
                         var rows = await session.ReadOfficeAsync(comparison, path).WaitAsync(token);
                         if (_cancel != cancellation) return;
-                        var excel = path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
-                        _officeTitle.Text = App.Text(excel ? "Office.Excel" : "Office.Word");
+                        var extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
+                        var excel = extension is ".xls" or ".xlsx";
+                        _officeTitle.Text = App.Text(extension switch
+                        {
+                            ".xls" => "Office.LegacyExcel",
+                            ".doc" => "Office.LegacyWord",
+                            _ => excel ? "Office.Excel" : "Office.Word",
+                        });
                         _office.Content = new OfficeDiffView(rows, excel);
                         _mode.IsVisible = true;
                         SetOfficeMode(true);

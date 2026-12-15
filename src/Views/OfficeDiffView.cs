@@ -59,7 +59,8 @@ namespace SourceGit.Views
             _scope.ItemsSource = new[] { App.Text("Office.OnlyChanges"), App.Text("Office.Context"), App.Text("App.ShowAll") };
             _scope.SelectedIndex = 1;
             bar.Children.Add(_scope);
-            _kinds = excel ? ["All", "Content", "Formula", "Format"] : ["All", "Content", "Picture", "Format"];
+            _kinds = excel ? ["All", "Content", "Formula", "Format", "Comment", "Object"] :
+                ["All", "Content", "Picture", "Format", "Comment", "Revision", "Object"];
             _filter.ItemsSource = _kinds.Select(key => App.Text("Office.Filter" + key)).ToArray();
             _filter.SelectedIndex = 0;
             bar.Children.Add(_filter);
@@ -204,7 +205,7 @@ namespace SourceGit.Views
                     location = column == 0 ? location[..arrow] + (suffix < 0 ? "" : location[suffix..]) : location[(arrow + 3)..];
                 }
                 if (row.Group.Length > 0) location = row.Group + "  ·  " + location;
-                if (row.Kind is "Format" or "Picture") location += "  ·  " + App.Text("Office.Filter" + row.Kind);
+                if (row.Kind is "Format" or "Picture" or "Comment" or "Revision" or "Object") location += "  ·  " + App.Text("Office.Filter" + row.Kind);
                 var mark = !row.Changed || text == null ? "" : column == 0 ? "−  " : "+  ";
                 panel.Children.Add(new TextBlock { Text = mark + location, Opacity = 0.8, FontSize = 11, TextWrapping = TextWrapping.Wrap });
                 var content = new TextBlock { TextWrapping = TextWrapping.Wrap };

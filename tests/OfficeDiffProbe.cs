@@ -183,6 +183,43 @@ internal static class OfficeDiffProbe
             Click("下一差异");
             Check(List().SelectedIndex == 13 && Row(13).Contains("24!"), "skip context and gaps");
 
+            Load("review.docx");
+            Wait(() => Controls<ListBox>().Length == 1);
+            Choice("OfficeScope").SelectedIndex = 0;
+            Check(List().ItemCount == 4, "Word review content and details");
+            Capture("review");
+            Choice("OfficeFilter").SelectedIndex = 4;
+            Check(List().ItemCount == 1 && Row(0).Contains("复核通过"), "Word comment text");
+            Choice("OfficeFilter").SelectedIndex = 5;
+            Check(List().ItemCount == 1 && Row(0).Contains("Demo") && Row(0).Contains("初稿"), "revision text and author");
+            Choice("OfficeFilter").SelectedIndex = 6;
+            Check(List().ItemCount == 1 && Row(0).Contains("x+2"), "math object");
+            Load("review.xlsx");
+            Table();
+            Choice("OfficeFilter").SelectedIndex = 4;
+            Check(Has("复核通过") && Has("A1"), "Excel comment at address");
+            ShowList();
+            Choice("OfficeScope").SelectedIndex = 0;
+            Choice("OfficeFilter").SelectedIndex = 5;
+            Check(List().ItemCount == 1 && Row(0).Contains("chart1.xml") && Row(0).Contains("SHA-256"), "chart digest change");
+            Load("legacy.doc");
+            Wait(() => Controls<ListBox>().Length == 1);
+            Check(Has("仅比较正文") && List().ItemCount == 2 && Row(1).Contains("目标值 25"), "legacy Word Unicode piece");
+            Capture("legacy-word");
+            Load("legacy.xls");
+            Table();
+            Check(Has("公式摘要") && Has("B1"), "BIFF8 preview scope");
+            Capture("legacy-excel");
+            ShowList();
+            Check(List().ItemCount == 5 && Row(0).Contains("目标") && Row(1).Contains("After = 25") &&
+                Row(2).Contains("After = 25"), "BIFF8 SST, NUMBER and RK");
+
+            Check(Row(3).Contains("BIFF8") && Row(4).Contains("After = 25"), "BIFF8 formula and cached value");
+            Load("thread.xlsx");
+            Table();
+            Choice("OfficeFilter").SelectedIndex = 4;
+            Check(Has("Demo") && Has("新回复") && Has("A1"), "threaded comments");
+
             void Warning(string file, string reason)
             {
                 Load(file);
@@ -192,6 +229,7 @@ internal static class OfficeDiffProbe
             Load("bad-old.docx");
             Wait(() => Has("损坏") && Has("十六进制对比"));
             Check(Has("变更前"), "old side diagnostic");
+            Warning("locked.doc", "加密标记");
             Warning("broken.docx", "损坏");
             Warning("empty.xlsx", "0 字节");
             Warning("encrypted.docx", "加密标记");

@@ -1472,6 +1472,13 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.Office.Style.numFmt" xml:space="preserve">Number format</x:String>
   <x:String x:Key="Text.Office.Grid" xml:space="preserve">Table</x:String>
   <x:String x:Key="Text.Office.List" xml:space="preserve">List</x:String>
+  <x:String x:Key="Text.Office.FilterComment" xml:space="preserve">Comments</x:String>
+  <x:String x:Key="Text.Office.FilterRevision" xml:space="preserve">Revisions</x:String>
+  <x:String x:Key="Text.Office.FilterObject" xml:space="preserve">Objects</x:String>
+  <x:String x:Key="Text.Office.LegacyExcel" xml:space="preserve">Excel 97–2003 · Values and formula fingerprints only</x:String>
+  <x:String x:Key="Text.Office.LegacyWord" xml:space="preserve">Word 97–2003 · Main text only</x:String>
+  <x:String x:Key="Text.Office.LegacyUnsupported" xml:space="preserve">Unsupported legacy structure.</x:String>
+  <x:String x:Key="Text.Office.ObjectLimit" xml:space="preserve">Embedded objects exceed 32 MiB.</x:String>
   <x:String x:Key="Text.Office.Context" xml:space="preserve">Context ±3</x:String>
   <x:String x:Key="Text.Office.FilterAll" xml:space="preserve">All changes</x:String>
   <x:String x:Key="Text.Office.FilterContent" xml:space="preserve">Text and values</x:String>

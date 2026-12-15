@@ -1,4 +1,4 @@
-"""Windows smoke test after dotnet build src/SourceGit.csproj (python-docx, openpyxl, Pillow)."""
+"""Windows smoke test after dotnet build src/SourceGit.csproj (python-docx >= 1.2, openpyxl, Pillow)."""
 import os
 import shutil
 import subprocess
@@ -11,6 +11,7 @@ from docx import Document
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from PIL import Image
+from office_samples import annotations, legacy
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +99,11 @@ def fixtures(repo, git, env):
         book.save(repo / 'wide.xlsx')
 
     run('init', '-q')
+    for updated in (False, True):
+        legacy(repo, updated)
+        annotations(repo, updated)
+        if not updated:
+            run('add', 'legacy.doc', 'legacy.xls', 'review.docx', 'review.xlsx', 'thread.xlsx')
     details(False)
     run('add', 'details.docx', 'context.docx', 'align.xlsx', 'rows.xlsx', 'wide.xlsx', 'moves.docx', 'ranges.docx')
     details(True)
@@ -157,7 +163,7 @@ def main():
                                     env=env, timeout=70, cwd=repo, stdout=subprocess.PIPE)
             print(result.stdout.decode('utf-8', errors='replace'))
             result.check_returncode()
-            assert result.stdout.count(b'PASS ') == 50
+            assert result.stdout.count(b'PASS ') == 65
         finally:
             probe.unlink(missing_ok=True)
 
