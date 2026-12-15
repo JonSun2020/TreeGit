@@ -1434,8 +1434,38 @@
   <x:String x:Key="Text.Office.OnlyChanges" xml:space="preserve">只看差異</x:String>
   <x:String x:Key="Text.Office.Legend" xml:space="preserve">ƒx 公式　ⓥ 上次儲存的值（未重算）</x:String>
   <x:String x:Key="Text.Office.AllSheets" xml:space="preserve">全部工作表</x:String>
-  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">比對範圍內未發現內容變化，未比較排版和物件。</x:String>
-  <x:String x:Key="Text.Office.Position" xml:space="preserve">第 {0} / {1} 處差異 · 僅比較內容</x:String>
+  <x:String x:Key="Text.Office.Style.Default" xml:space="preserve">預設格式</x:String>
+  <x:String x:Key="Text.Office.Style.b" xml:space="preserve">粗體</x:String>
+  <x:String x:Key="Text.Office.Style.i" xml:space="preserve">斜體</x:String>
+  <x:String x:Key="Text.Office.Style.u" xml:space="preserve">底線</x:String>
+  <x:String x:Key="Text.Office.Style.strike" xml:space="preserve">刪除線</x:String>
+  <x:String x:Key="Text.Office.Style.sz" xml:space="preserve">字級</x:String>
+  <x:String x:Key="Text.Office.Style.color" xml:space="preserve">色彩</x:String>
+  <x:String x:Key="Text.Office.Style.highlight" xml:space="preserve">醒目提示</x:String>
+  <x:String x:Key="Text.Office.Style.rFonts" xml:space="preserve">字型</x:String>
+  <x:String x:Key="Text.Office.Style.name" xml:space="preserve">字型</x:String>
+  <x:String x:Key="Text.Office.Style.jc" xml:space="preserve">對齊</x:String>
+  <x:String x:Key="Text.Office.Style.pStyle" xml:space="preserve">段落樣式</x:String>
+  <x:String x:Key="Text.Office.Style.rStyle" xml:space="preserve">文字樣式</x:String>
+  <x:String x:Key="Text.Office.Style.shd" xml:space="preserve">網底</x:String>
+  <x:String x:Key="Text.Office.Style.alignment" xml:space="preserve">對齊</x:String>
+  <x:String x:Key="Text.Office.Style.fgColor" xml:space="preserve">前景色</x:String>
+  <x:String x:Key="Text.Office.Style.bgColor" xml:space="preserve">背景色</x:String>
+  <x:String x:Key="Text.Office.Style.patternFill" xml:space="preserve">填滿</x:String>
+  <x:String x:Key="Text.Office.Style.numFmt" xml:space="preserve">數字格式</x:String>
+  <x:String x:Key="Text.Office.Grid" xml:space="preserve">表格</x:String>
+  <x:String x:Key="Text.Office.List" xml:space="preserve">清單</x:String>
+  <x:String x:Key="Text.Office.Context" xml:space="preserve">上下文 ±3</x:String>
+  <x:String x:Key="Text.Office.FilterAll" xml:space="preserve">全部類型</x:String>
+  <x:String x:Key="Text.Office.FilterContent" xml:space="preserve">文字與數值</x:String>
+  <x:String x:Key="Text.Office.FilterPicture" xml:space="preserve">圖片</x:String>
+  <x:String x:Key="Text.Office.FilterFormula" xml:space="preserve">公式</x:String>
+  <x:String x:Key="Text.Office.FilterFormat" xml:space="preserve">格式</x:String>
+  <x:String x:Key="Text.Office.Stats" xml:space="preserve">新增 {0}   刪除 {1}   修改 {2}</x:String>
+  <x:String x:Key="Text.Office.NoThumbnail" xml:space="preserve">縮圖無法顯示</x:String>
+  <x:String x:Key="Text.Office.ImageLimit" xml:space="preserve">內嵌圖片合計超過 32 MiB 預覽上限。</x:String>
+  <x:String x:Key="Text.Office.Position" xml:space="preserve">第 {0} / {1} 處差異</x:String>
+  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">目前範圍內未發現差異。</x:String>
   <x:String x:Key="Text.Office.Reason" xml:space="preserve">{0} · {1} 已切換為十六進位比對。</x:String>
   <x:String x:Key="Text.Office.Encrypted" xml:space="preserve">偵測到檔案加密標記，無法讀取文件內容。</x:String>
   <x:String x:Key="Text.Office.Compound" xml:space="preserve">偵測到舊版複合文件容器，請檢查副檔名。</x:String>

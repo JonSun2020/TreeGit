@@ -69,6 +69,7 @@ internal static class OfficeDiffProbe
             view.DataContext = new BinaryDiff { Repository = repo, FilePath = file, OldFilePath = file, OldRevision = old, NewRevision = current };
         void Click(string label) => Controls<Button>().Single(b => Equals(b.Content, label))
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        ComboBox Choice(string name) => Controls<ComboBox>().Single(c => c.Name == name);
         ListBox List() => Controls<ListBox>().Single();
         string Row(int index) => List().Items[index].ToString();
         try
@@ -77,6 +78,8 @@ internal static class OfficeDiffProbe
             {
                 Load(old: old, current: current);
                 Wait(() => Controls<ListBox>().Length > 0);
+                Check(List().ItemCount == 3 && Row(1).Contains("固定"), "default Word context");
+                Choice("OfficeScope").SelectedIndex = 0;
                 Check(List().ItemCount == 2 && Row(0).Contains("参数" + a) && Row(0).Contains("参数" + b) &&
                     Row(1).Contains("R1C1"), $"Word {a} → {b}, table, unchanged filtered");
             }
@@ -86,20 +89,99 @@ internal static class OfficeDiffProbe
             Check(List().SelectedIndex == 1, "next");
             Click("上一差异");
             Check(List().SelectedIndex == 0, "previous");
-            Controls<CheckBox>().Single().IsChecked = false;
+            Choice("OfficeScope").SelectedIndex = 2;
             Check(List().ItemCount == 3, "context");
             Click("十六进制");
             Wait(() => Controls<ListBox>().Length == 0);
             Click("文档差异");
             Wait(() => Controls<ListBox>().Length == 1);
             Check(List().ItemCount == 3, "hex round trip");
+            void Table()
+            {
+                Wait(() => Controls<Grid>().Any(g => g.Name == "OfficeSheetGrid"));
+                Check(Choice("OfficeLayout").SelectedIndex == 0, "default table layout");
+            }
+            void ShowList()
+            {
+                Choice("OfficeLayout").SelectedIndex = 1;
+                Wait(() => Controls<ListBox>().Length == 1);
+            }
             Load("demo.xlsx");
-            Wait(() => Controls<ListBox>().Length > 0);
+            Table();
+            Capture("multi");
+            ShowList();
             Check(List().ItemCount == 4 && Row(0).Contains("A2") && Row(1).Contains("AA10") && Row(1).Contains("内容2"), "Excel address order and strings");
             Check(Row(2).Contains("A1+2") && Row(3).Contains("After = 3"), "formula and saved value separate");
             Capture("excel");
-            Controls<ComboBox>().Single().SelectedIndex = 2;
+            Choice("OfficeSheets").SelectedIndex = 2;
             Check(List().ItemCount == 2 && Row(0).Contains("汇总"), "sheet filter");
+
+            Choice("OfficeFilter").SelectedIndex = 2;
+            Choice("OfficeScope").SelectedIndex = 0;
+            Check(List().ItemCount == 1 && Row(0).Contains("A1+2"), "formula filter");
+            Load("context.docx");
+            Wait(() => Controls<ListBox>().Length == 1);
+            Check(List().ItemCount == 7 && Row(0).Contains("04") && Row(6).Contains("10"), "three paragraphs each side");
+            Capture("context");
+            Choice("OfficeScope").SelectedIndex = 2;
+            Check(List().ItemCount == 13 && List().SelectedIndex == 6, "all paragraphs keep selection");
+            Load("rows.xlsx");
+            Table();
+            Check(Has("B7"), "table selected address");
+            Capture("table");
+            ShowList();
+            Check(List().ItemCount == 14 && Row(0).Contains("P-04") && Row(12).Contains("P-10"), "three Excel rows each side");
+            Load("align.xlsx");
+            Table();
+            Choice("OfficeScope").SelectedIndex = 2;
+            for (var i = 0; i < 4; i++) Click("下一差异");
+            Check(Has("元件7") && Has("加粗"), "format inspection keeps cell value");
+            Click("下一差异");
+            Check(Has("C8") && Has("D9"), "paired table coordinates");
+            Wait(() => Has("D9"));
+            Capture("table-aligned");
+            ShowList();
+            Choice("OfficeScope").SelectedIndex = 0;
+            Wait(() => List().ItemCount > 0);
+            Check(List().ItemCount == 6 && Row(0).Contains("备注") && Row(1).Contains("P-NEW"), "inserted row and column aligned");
+            Check(Row(5).Contains("C8 → D9") && Row(5).Contains("After = 9"), "shifted edit keeps both addresses");
+            Check(Has("新增 4") && Has("修改 2"), "change statistics");
+            Capture("aligned");
+            Choice("OfficeFilter").SelectedIndex = 3;
+            Check(List().ItemCount == 1 && Row(0).Contains("B8 → C9"), "Excel font filter");
+            Load("wide.xlsx");
+            Table();
+            Choice("OfficeScope").SelectedIndex = 2;
+            Wait(() => Has("A1"));
+            Click("下一差异");
+            Wait(() => Has("AD24"));
+            var scrolls = Controls<Avalonia.Controls.Primitives.ScrollBar>().Where(s => s.Maximum > 0).ToArray();
+            Check(scrolls.Length >= 2 && scrolls.Count(s => s.Value > 0) >= 2, "wide table shared horizontal and vertical offsets");
+            Capture("wide");
+            Click("上一差异");
+            Check(Has("A1") && scrolls.All(s => s.Value == 0), "first cell restores scroll offsets");
+            Load("details.docx");
+            Wait(() => Controls<ListBox>().Length == 1);
+            Choice("OfficeScope").SelectedIndex = 0;
+            Check(List().ItemCount == 2 && Row(0).Contains("Format") && Row(1).Contains("Picture"), "Word style and image");
+            Wait(() => Controls<Image>().Count(img => img.Source != null) == 2);
+            Check(Controls<Image>().Count(img => img.Source != null) == 2, "embedded previews");
+            Check(Controls<TextBlock>().Any(t => t.Inlines?.OfType<Avalonia.Controls.Documents.Run>()
+                .Any(r => r.Text?.Contains("加粗") == true) == true), "localized formatting");
+            Capture("pictures");
+            Choice("OfficeFilter").SelectedIndex = 2;
+            Check(List().ItemCount == 1 && Row(0).Contains("Picture"), "picture filter");
+
+            Load("moves.docx");
+            Wait(() => Controls<ListBox>().Length == 1);
+            Choice("OfficeScope").SelectedIndex = 0;
+            Check(List().ItemCount == 2 && Has("新增 1") && Has("删除 1"), "image addition and removal");
+            Load("ranges.docx");
+            Wait(() => Controls<ListBox>().Length == 1);
+            Check(List().ItemCount == 17 && Row(9).Contains("Gap"), "merge overlapping contexts and mark disjoint ranges");
+            Click("下一差异");
+            Click("下一差异");
+            Check(List().SelectedIndex == 13 && Row(13).Contains("24!"), "skip context and gaps");
 
             void Warning(string file, string reason)
             {

@@ -1451,8 +1451,38 @@ Manually add a branch/tag history filter will disable this feature automatically
   <x:String x:Key="Text.Office.OnlyChanges" xml:space="preserve">Changes only</x:String>
   <x:String x:Key="Text.Office.Legend" xml:space="preserve">ƒx Formula   ⓥ Saved value (no recalculation)</x:String>
   <x:String x:Key="Text.Office.AllSheets" xml:space="preserve">All sheets</x:String>
-  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">No differences in the compared content. Layout and objects are excluded.</x:String>
-  <x:String x:Key="Text.Office.Position" xml:space="preserve">Change {0} of {1} · Content only</x:String>
+  <x:String x:Key="Text.Office.Style.Default" xml:space="preserve">Default</x:String>
+  <x:String x:Key="Text.Office.Style.b" xml:space="preserve">Bold</x:String>
+  <x:String x:Key="Text.Office.Style.i" xml:space="preserve">Italic</x:String>
+  <x:String x:Key="Text.Office.Style.u" xml:space="preserve">Underline</x:String>
+  <x:String x:Key="Text.Office.Style.strike" xml:space="preserve">Strikeout</x:String>
+  <x:String x:Key="Text.Office.Style.sz" xml:space="preserve">Size</x:String>
+  <x:String x:Key="Text.Office.Style.color" xml:space="preserve">Color</x:String>
+  <x:String x:Key="Text.Office.Style.highlight" xml:space="preserve">Highlight</x:String>
+  <x:String x:Key="Text.Office.Style.rFonts" xml:space="preserve">Typeface</x:String>
+  <x:String x:Key="Text.Office.Style.name" xml:space="preserve">Font</x:String>
+  <x:String x:Key="Text.Office.Style.jc" xml:space="preserve">Justify</x:String>
+  <x:String x:Key="Text.Office.Style.pStyle" xml:space="preserve">Paragraph style</x:String>
+  <x:String x:Key="Text.Office.Style.rStyle" xml:space="preserve">Text style</x:String>
+  <x:String x:Key="Text.Office.Style.shd" xml:space="preserve">Shading</x:String>
+  <x:String x:Key="Text.Office.Style.alignment" xml:space="preserve">Alignment</x:String>
+  <x:String x:Key="Text.Office.Style.fgColor" xml:space="preserve">Foreground</x:String>
+  <x:String x:Key="Text.Office.Style.bgColor" xml:space="preserve">Background</x:String>
+  <x:String x:Key="Text.Office.Style.patternFill" xml:space="preserve">Fill</x:String>
+  <x:String x:Key="Text.Office.Style.numFmt" xml:space="preserve">Number format</x:String>
+  <x:String x:Key="Text.Office.Grid" xml:space="preserve">Table</x:String>
+  <x:String x:Key="Text.Office.List" xml:space="preserve">List</x:String>
+  <x:String x:Key="Text.Office.Context" xml:space="preserve">Context ±3</x:String>
+  <x:String x:Key="Text.Office.FilterAll" xml:space="preserve">All changes</x:String>
+  <x:String x:Key="Text.Office.FilterContent" xml:space="preserve">Text and values</x:String>
+  <x:String x:Key="Text.Office.FilterPicture" xml:space="preserve">Images</x:String>
+  <x:String x:Key="Text.Office.FilterFormula" xml:space="preserve">Formulas</x:String>
+  <x:String x:Key="Text.Office.FilterFormat" xml:space="preserve">Formatting</x:String>
+  <x:String x:Key="Text.Office.Stats" xml:space="preserve">Added {0}   Removed {1}   Modified {2}</x:String>
+  <x:String x:Key="Text.Office.NoThumbnail" xml:space="preserve">Preview unavailable</x:String>
+  <x:String x:Key="Text.Office.ImageLimit" xml:space="preserve">Embedded images exceed the 32 MiB preview limit.</x:String>
+  <x:String x:Key="Text.Office.Position" xml:space="preserve">Change {0} of {1}</x:String>
+  <x:String x:Key="Text.Office.NoChanges" xml:space="preserve">No changes in this view.</x:String>
   <x:String x:Key="Text.Office.Reason" xml:space="preserve">{0} · {1} Showing byte differences instead.</x:String>
   <x:String x:Key="Text.Office.Encrypted" xml:space="preserve">The document is encrypted.</x:String>
   <x:String x:Key="Text.Office.Compound" xml:space="preserve">Legacy container detected. Check the file extension.</x:String>

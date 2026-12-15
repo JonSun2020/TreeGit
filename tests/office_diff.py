@@ -1,4 +1,4 @@
-"""Windows smoke test after dotnet build src/SourceGit.csproj (python-docx, openpyxl)."""
+"""Windows smoke test after dotnet build src/SourceGit.csproj (python-docx, openpyxl, Pillow)."""
 import os
 import shutil
 import subprocess
@@ -9,6 +9,8 @@ from pathlib import Path
 
 from docx import Document
 from openpyxl import Workbook
+from openpyxl.styles import Font
+from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +43,64 @@ def fixtures(repo, git, env):
                     data = data.replace(b'<v></v>', f'<v>{n+1}</v>'.encode())
                 output.writestr(entry, data)
 
+    def details(updated):
+        document = Document()
+        for i in range(1, 14):
+            document.add_paragraph('第 %02d 段 · ' % i + ('更新说明' if updated and i == 7 else '说明文字'))
+        document.save(repo / 'context.docx')
+        document = Document()
+        run_text = document.add_paragraph().add_run('产品示意图')
+        if updated:
+            run_text.bold = True
+        picture = repo / 'sample.png'
+        Image.new('RGB', (180, 75), '#008074' if updated else '#325593').save(picture)
+        document.add_picture(str(picture))
+        document.save(repo / 'details.docx')
+        document = Document()
+        document.add_paragraph('开头')
+        if not updated:
+            document.add_picture(str(picture))
+        document.add_paragraph('中间')
+        if updated:
+            document.add_picture(str(picture))
+        document.add_paragraph('结尾')
+        document.save(repo / 'moves.docx')
+        document = Document()
+        for i in range(1, 30):
+            document.add_paragraph(str(i) + ('!' if updated and i in (4, 6, 24) else '.'))
+        document.save(repo / 'ranges.docx')
+        book = Workbook()
+        sheet = book.active
+        sheet.title = '物料清单'
+        sheet.append(['编号', '名称', '数量'])
+        for i in range(1, 14):
+            sheet.append([f'P-{i:02}', '元件' + str(i), 9 if updated and i == 7 else 2])
+        if updated:
+            sheet.insert_rows(8)
+            sheet['A8'], sheet['B8'], sheet['C8'] = 'P-NEW', '新增元件', 1
+            sheet.insert_cols(2)
+            sheet['B1'] = '备注'
+            sheet['C9'].font = Font(bold=True)
+        other = book.create_sheet('其他')
+        other['A1'] = '保持不变'
+        book.save(repo / 'align.xlsx')
+        book = Workbook()
+        sheet = book.active
+        for i in range(1, 14):
+            sheet.append([f'P-{i:02}', 9 if updated and i == 7 else 2])
+        book.save(repo / 'rows.xlsx')
+        book = Workbook()
+        for i in range(1, 26):
+            book.active.append([f'R{i}C{j}' for j in range(1, 31)])
+        if updated:
+            book.active['A1'] = '新版'
+            book.active['AD24'] = '新版'
+        book.save(repo / 'wide.xlsx')
+
     run('init', '-q')
+    details(False)
+    run('add', 'details.docx', 'context.docx', 'align.xlsx', 'rows.xlsx', 'wide.xlsx', 'moves.docx', 'ranges.docx')
+    details(True)
     word('一')
     excel(1)
     run('add', 'demo.docx', 'demo.xlsx')
@@ -98,7 +157,7 @@ def main():
                                     env=env, timeout=70, cwd=repo, stdout=subprocess.PIPE)
             print(result.stdout.decode('utf-8', errors='replace'))
             result.check_returncode()
-            assert result.stdout.count(b'PASS ') == 23
+            assert result.stdout.count(b'PASS ') == 50
         finally:
             probe.unlink(missing_ok=True)
 
