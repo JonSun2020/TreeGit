@@ -209,6 +209,14 @@ internal static class OfficeDiffProbe
             Load("empty-row.xlsx");
             Wait(() => Has("第 12 行"));
             Check(Has("15 pt") && Has("45 pt"), "height-only sheet without any cells");
+            Load("empty-column.xlsx");
+            Table();
+            Check(Has("F 列") && Has("64 px") && Has("154 px") && Has("修改 1"), "width-only sheet without any cells");
+            Load("blank-middle.xlsx");
+            Wait(() => Has("B 列"));
+            Check(Has("70 px") && Has("126 px") && Has("修改 2"), "blank column width between populated columns");
+            Click("下一差异");
+            Check(Has("C1") && Has("新版"), "blank column does not displace next cell");
             Load("wide.xlsx");
             Table();
             Choice("OfficeScope").SelectedIndex = 2;

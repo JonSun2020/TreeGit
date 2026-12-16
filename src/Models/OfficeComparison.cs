@@ -180,12 +180,14 @@ namespace SourceGit.Models
             }
         }
 
-        internal static string Address((int Row, int Column) cell)
+        internal static string Address((int Row, int Column) cell) => ColumnName(cell.Column) + cell.Row;
+
+        private static string ColumnName(int column)
         {
             var letters = "";
-            for (var n = cell.Column; n > 0; n /= 26)
+            for (var n = column; n > 0; n /= 26)
                 letters = (char)('A' + --n % 26) + letters;
-            return letters + cell.Row;
+            return letters;
         }
 
         private static (int, int) ParseAddress(string address)

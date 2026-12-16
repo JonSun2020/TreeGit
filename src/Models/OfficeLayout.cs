@@ -36,6 +36,7 @@ namespace SourceGit.Models
         private int _budget = 100000;
 
         public IEnumerable<int> SizedRows => _heights.Keys;
+        public IEnumerable<int> SizedColumns => _widths.Keys;
         public bool HasHeight(int row) => _heights.ContainsKey(row);
         public bool HasWidth(int column) => _widths.ContainsKey(column);
         public double Width(int column) => _widths.GetValueOrDefault(column, _defaultWidth);

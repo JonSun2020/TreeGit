@@ -293,6 +293,58 @@ internal static class FileCompareProbe
                 refresh.Classes.Contains("dialog_confirm") && refresh.Classes.Contains("dialog_action") &&
                 refresh.Bounds.Height == 28 && Find<Button>("ClearPair").IsEnabled,
                 "dialog refresh button rereads both files without clearing selection");
+            var empty = FileAt("empty.txt");
+            var changing = FileAt("更新 文件.txt", true);
+            var notice = Find<TextBlock>("Notice");
+            File.WriteAllBytes(empty, []);
+            File.WriteAllBytes(changing, []);
+            Drop(false, empty, changing);
+            Wait(() => Current()?.Content is SourceGit.Models.NoOrEOLChange);
+            Check(left.Content is TextBlock && right.Content is TextBlock && notice.IsVisible, "both files empty");
+            File.WriteAllText(changing, "新增一行");
+            Click("RefreshPair");
+            Text();
+            Check(((VM.TextDiffContext)Current().Content).Data.AddedLines == 1, "empty to populated text");
+            Click("SwapFiles");
+            Text();
+            Check(((VM.TextDiffContext)Current().Content).Data.DeletedLines == 1, "populated text to empty");
+            File.Delete(changing);
+            Click("RefreshPair");
+            Wait(() => notice.IsVisible && notice.Text.Contains("无法读取"));
+            Check(Current()?.Content == null && Find<TextBlock>("LeftBytes").Text == "", "deleted input clears stale result and size");
+            File.WriteAllText(changing, "已恢复");
+            using (var locked = File.Open(changing, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Click("RefreshPair");
+                Wait(() => notice.IsVisible && notice.Text.Contains("无法读取"));
+                Check(Current()?.Content == null && refresh.IsEnabled, "locked file warning permits retry");
+            }
+            Click("RefreshPair");
+            Text();
+            Check(!notice.IsVisible && ((VM.TextDiffContext)Current().Content).Data.Lines.Any(l => l.Content.Contains("已恢复")),
+                "retry after file restored and unlocked");
+            File.WriteAllText(changing, new string('\n', 100001));
+            Click("RefreshPair");
+            Binary();
+            Check(notice.IsVisible && notice.Text.Contains("100,000"), "line limit falls back to hex");
+            var bad = FileAt("invalid.png");
+            File.WriteAllBytes(bad, [0, 1, 2, 3]);
+            Drop(false, FileAt("a.png"), bad);
+            Binary();
+            Check(notice.IsVisible && notice.Text.Contains("图片解码失败"), "damaged image fallback");
+            Find<ComboBox>("CompareMode").SelectedIndex = 1;
+            Binary();
+            Check(notice.IsVisible && notice.Text.Contains("无法作为文本"), "binary forced to text");
+            Find<ComboBox>("CompareMode").SelectedIndex = 0;
+            Click("ClearPair");
+            Drop(false, changing);
+            Wait(() => notice.IsVisible && notice.Text.Contains("100,000"));
+            Check(left.Content is AvaloniaEdit.TextEditor && !right.IsVisible, "single file line limit");
+            Click("ClearPair");
+            Drop(true, bad);
+            Click("ClearPair");
+            Dispatcher.UIThread.RunJobs();
+            Check(!notice.IsVisible && right.Content == null && left.Content == null, "clear cancels outstanding single preview");
             var longFile = FileAt("scroll.txt");
             File.WriteAllLines(longFile, Enumerable.Range(1, 220).Select(i => "Line " + i));
             Drop(false, longFile, longFile);

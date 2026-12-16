@@ -78,10 +78,48 @@ namespace SourceGit.Models
             }
         }
 
+        private static Axis[] Extend(Axis[] axis, SortedSet<int> numbers)
+        {
+            var result = new List<Axis>();
+            int left = 0, right = 0;
+            foreach (var t in axis)
+            {
+                Fill(t.Old == 0 ? left + 1 : t.Old, t.New == 0 ? right + 1 : t.New);
+                result.Add(t);
+                if (t.Old != 0) left = t.Old;
+                if (t.New != 0) right = t.New;
+            }
+            Fill(numbers.Max + 1, numbers.Max + 1);
+            return result.ToArray();
+
+            void Fill(int stopLeft, int stopRight)
+            {
+                if (left + 1 >= stopLeft && right + 1 >= stopRight) return;
+                var l = left + 1 < stopLeft ? numbers.GetViewBetween(left + 1, stopLeft - 1).ToArray() : [];
+                var r = right + 1 < stopRight ? numbers.GetViewBetween(right + 1, stopRight - 1).ToArray() : [];
+                for (var i = 0; i < Math.Max(l.Length, r.Length); i++)
+                    result.Add(new(i < l.Length ? l[i] : 0, i < r.Length ? r[i] : 0));
+            }
+        }
+
         private static void CompareSheet(List<OfficeRow> rows, string name, Sheet a, Sheet b, CancellationToken token)
         {
             var columns = AlignAxis(a, b, true);
             var lines = AlignAxis(a, b, false, columns);
+            // A width can be the only edit on a sheet. Add a comparison position
+            // for blank columns after aligning data, so they never become header keys.
+            var blankWidths = new HashSet<int>();
+            if (a.Layout.SizedColumns.Any() || b.Layout.SizedColumns.Any())
+            {
+                var used = columns.SelectMany(c => new[] { c.Old, c.New }).ToHashSet();
+                blankWidths = a.Layout.SizedColumns.Union(b.Layout.SizedColumns)
+                    .Where(c => !used.Contains(c) && a.Layout.Width(c) != b.Layout.Width(c)).ToHashSet();
+                if (blankWidths.Count > 0)
+                {
+                    columns = Extend(columns, new SortedSet<int>(blankWidths));
+                    if (lines.Length == 0) lines = [new Axis(1, 1)];
+                }
+            }
             var start = rows.Count;
             var pictures = a.Pictures.Count + b.Pictures.Count > 0;
             if (pictures)
@@ -92,7 +130,8 @@ namespace SourceGit.Models
             var resizedColumns = new HashSet<int>();
             var defaultWidthReported = false;
             var defaultHeightReported = false;
-            var positions = oldCells.Keys.Union(newCells.Keys).Concat(HeightChanges()).Order();
+            var positions = oldCells.Keys.Union(newCells.Keys).Concat(HeightChanges())
+                .Concat(BlankWidthChanges()).Order();
             foreach (var pos in positions)
             {
                 token.ThrowIfCancellationRequested();
@@ -117,6 +156,7 @@ namespace SourceGit.Models
                 var first = hasOld ? Address((line.Old, col.Old)) : null;
                 var last = hasNew ? Address((line.New, col.New)) : null;
                 var address = first != null && last != null && first != last ? $"{first} → {last}" : first ?? last;
+                address ??= ColumnName(Math.Max(col.Old, col.New));
                 var formula = left.Formula != null || right.Formula != null;
                 var oldWidth = (col.Old == 0 ? b : a).Layout.Width(col.Old == 0 ? col.New : col.Old);
                 var newWidth = col.New == 0 ? oldWidth : b.Layout.Width(col.New);
@@ -164,6 +204,14 @@ namespace SourceGit.Models
             }
 
             static string Points(double pixels) => (pixels * .75).ToString("0.###", CultureInfo.InvariantCulture) + " pt";
+
+            IEnumerable<(int Row, int Column)> BlankWidthChanges()
+            {
+                if (blankWidths.Count == 0) yield break;
+                for (var i = 0; i < columns.Length; i++)
+                    if (blankWidths.Contains(columns[i].Old) || blankWidths.Contains(columns[i].New))
+                        yield return (0, i);
+            }
 
             IEnumerable<(int Row, int Column)> HeightChanges()
             {

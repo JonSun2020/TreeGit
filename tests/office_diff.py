@@ -161,6 +161,15 @@ def fixtures(repo, git, env):
             book.active.row_dimensions[12].height = 45
         book.save(repo / 'empty-row.xlsx')
         book = Workbook()
+        if updated:
+            book.active.column_dimensions['F'].width = 22
+        book.save(repo / 'empty-column.xlsx')
+        book = Workbook()
+        book.active['A1'] = '固定'
+        book.active['C1'] = '新版' if updated else '原版'
+        book.active.column_dimensions['B'].width = 18 if updated else 10
+        book.save(repo / 'blank-middle.xlsx')
+        book = Workbook()
         book.active.title = '进度'
         book.active.append(['项目', '完成度'])
         book.active.append(['安装', 0.75])
@@ -242,6 +251,7 @@ def fixtures(repo, git, env):
         if not updated:
             run('add', 'legacy.doc', 'legacy.xls', 'review.docx', 'review.xlsx', 'thread.xlsx')
     details(False)
+    run('add', 'empty-column.xlsx', 'blank-middle.xlsx')
     run('add', 'details.docx', 'context.docx', 'align.xlsx', 'rows.xlsx', 'wide.xlsx', 'moves.docx', 'ranges.docx', 'percent.xlsx', 'heading.docx', 'detail.xlsx', 'paper.docx', 'navigation.xlsx', 'empty-row.xlsx', 'photos.xlsx', 'cell-images.xlsx', 'bad-image.xlsx', 'shared-pictures.xlsx')
     details(True)
     word('一')
@@ -327,7 +337,7 @@ def main():
                                     env=env, timeout=70, cwd=repo, stdout=subprocess.PIPE)
             print(result.stdout.decode('utf-8', errors='replace'))
             result.check_returncode()
-            assert result.stdout.count(b'PASS ') == (48 if pair else 110)
+            assert result.stdout.count(b'PASS ') == (59 if pair else 114)
         finally:
             probe.unlink(missing_ok=True)
 

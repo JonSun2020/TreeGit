@@ -89,30 +89,6 @@ namespace SourceGit.Models
                     for (var i = first <= 256 ? 1 : first; i <= last; i++) result.Add(i);
                 return result;
             }
-
-            static Axis[] Extend(Axis[] axis, SortedSet<int> numbers)
-            {
-                var result = new List<Axis>();
-                int left = 0, right = 0;
-                foreach (var t in axis)
-                {
-                    Fill(t.Old == 0 ? left + 1 : t.Old, t.New == 0 ? right + 1 : t.New);
-                    result.Add(t);
-                    if (t.Old != 0) left = t.Old;
-                    if (t.New != 0) right = t.New;
-                }
-                Fill(numbers.Max + 1, numbers.Max + 1);
-                return result.ToArray();
-
-                void Fill(int stopLeft, int stopRight)
-                {
-                    if (left + 1 >= stopLeft && right + 1 >= stopRight) return;
-                    var l = left + 1 < stopLeft ? numbers.GetViewBetween(left + 1, stopLeft - 1).ToArray() : [];
-                    var r = right + 1 < stopRight ? numbers.GetViewBetween(right + 1, stopRight - 1).ToArray() : [];
-                    for (var i = 0; i < Math.Max(l.Length, r.Length); i++)
-                        result.Add(new(i < l.Length ? l[i] : 0, i < r.Length ? r[i] : 0));
-                }
-            }
         }
 
         private sealed partial class Package
