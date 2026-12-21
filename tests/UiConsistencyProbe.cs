@@ -136,6 +136,16 @@ namespace SourceGit.Tests
                         (string)shaConverter.Convert(sha, typeof(string), null, System.Globalization.CultureInfo.InvariantCulture) == sha + " [aaaaaaaaaa]");
                 }
                 Check("missing metadata SHA has no synthetic brackets", (string)shaConverter.Convert(null, typeof(string), null, System.Globalization.CultureInfo.InvariantCulture) == string.Empty);
+
+                var clone = new ViewModels.Clone("probe") { Remote = "https://example.invalid/team/repo.git" };
+                Check("HTTPS clone defaults to system authentication", !clone.UseSSH && clone.UseCredentialManager);
+                clone.UseCredentialManager = false;
+                clone.Remote = "git@example.invalid:team/repo.git";
+                Check("SSH clone switches to key authentication", clone.UseSSH);
+                clone.Remote = "https://example.invalid/team/repo.git";
+                Check("switching back to HTTPS retains a manual opt-out", !clone.UseSSH && !clone.UseCredentialManager);
+                Check("a new clone dialog restores the system authentication default", new ViewModels.Clone("probe").UseCredentialManager);
+
                 var preferences = ViewModels.Preferences.Instance;
                 var savedCheck = preferences.Check4UpdatesOnStartup;
                 var savedTime = preferences.LastCheckUpdateTime;

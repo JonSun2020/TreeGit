@@ -35,6 +35,8 @@ namespace SourceGit.ViewModels
             set => SetProperty(ref _useCredentialManager, value);
         }
 
+        private bool UseSystemAuthentication => !_useSSH && _useCredentialManager;
+
         public string SSHKey
         {
             get => _sshKey;
@@ -125,7 +127,7 @@ namespace SourceGit.ViewModels
         public override Task<bool> VerifyCredentialsAsync()
         {
             var clone = new Commands.Clone(_pageId, _parentFolder, _remote, _local, _useSSH ? _sshKey : "", _extraArgs);
-            return VerifyRemoteAsync(_parentFolder, new Models.Remote { URL = _remote, PrivateSSHKey = _useSSH ? _sshKey : null }, scope: clone.CredentialScope, useManager: _useCredentialManager);
+            return VerifyRemoteAsync(_parentFolder, new Models.Remote { URL = _remote, PrivateSSHKey = _useSSH ? _sshKey : null }, scope: clone.CredentialScope, useManager: UseSystemAuthentication);
         }
 
         public override async Task<bool> Sure()
@@ -139,7 +141,7 @@ namespace SourceGit.ViewModels
             var token = _cancellation.Token;
             try
             {
-                var succ = await new Commands.Clone(_pageId, _parentFolder, _remote, _local, _useSSH ? _sshKey : "", _extraArgs) { UseCredentialManager = _useCredentialManager }
+                var succ = await new Commands.Clone(_pageId, _parentFolder, _remote, _local, _useSSH ? _sshKey : "", _extraArgs) { UseCredentialManager = UseSystemAuthentication }
                     .WithCancellation(token)
                     .Use(log)
                     .ExecAsync();
@@ -176,7 +178,7 @@ namespace SourceGit.ViewModels
                         .SetAsync("remote.origin.sshkey", _sshKey);
                 }
 
-                if (!_useSSH && _useCredentialManager)
+                if (UseSystemAuthentication)
                 {
                     var modeSaved = await new Commands.Config(path).Use(log).SetAsync("sourcegit.credentialmanager", "true");
                     setupSucceeded &= modeSaved;
@@ -268,7 +270,7 @@ namespace SourceGit.ViewModels
         private string _pageId = string.Empty;
         private string _remote = string.Empty;
         private bool _useSSH = false;
-        private bool _useCredentialManager = false;
+        private bool _useCredentialManager = true;
         private string _sshKey = string.Empty;
         private string _parentFolder = string.Empty;
         private string _defaultCloneDir = string.Empty;
