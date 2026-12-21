@@ -139,12 +139,33 @@ namespace SourceGit.Tests
 
                 var clone = new ViewModels.Clone("probe") { Remote = "https://example.invalid/team/repo.git" };
                 Check("HTTPS clone defaults to system authentication", !clone.UseSSH && clone.UseCredentialManager);
+                clone.Remote = root;
+                Check("local clones retain their original credential mode", !clone.UseCredentialManager);
+                clone.Remote = "file:///demo/project.bundle";
+                Check("bundle clones do not default to system authentication", !clone.UseCredentialManager);
+                clone.Remote = "git://example.invalid/team/repo.git";
+                Check("git protocol clones do not default to system authentication", !clone.UseCredentialManager);
+                clone.Remote = "http://example.invalid/team/repo.git";
+                Check("HTTP clone uses the system authentication default", clone.UseCredentialManager);
                 clone.UseCredentialManager = false;
                 clone.Remote = "git@example.invalid:team/repo.git";
                 Check("SSH clone switches to key authentication", clone.UseSSH);
                 clone.Remote = "https://example.invalid/team/repo.git";
                 Check("switching back to HTTPS retains a manual opt-out", !clone.UseSSH && !clone.UseCredentialManager);
                 Check("a new clone dialog restores the system authentication default", new ViewModels.Clone("probe").UseCredentialManager);
+
+                var localText = Path.Combine(root, "local.txt");
+                var localBytes = new byte[8193];
+                Array.Fill(localBytes, (byte)'a');
+                localBytes[^1] = (byte)'z';
+                await File.WriteAllBytesAsync(localText, localBytes);
+                var read = await Commands.WideTextPreview.ReadAsync(root, null, localText, null, 0, allowUnmarkedText: true);
+                Check("local text retains the final partial block without extra capacity", read.SequenceEqual(localBytes));
+                var metadata = new Models.DiffResult { OldHash = "a", NewHash = "b" };
+                var same = Models.TextDiff.FromDecodedText("a\nb\n", "a\nb\n", 3, true, false, metadata);
+                Check("equal text keeps metadata and the trailing empty line", same.IsDisplayOnly && same.Lines.Count == 0 &&
+                    same.MaxLineNumber == 3 && same.OldHash == "a" && same.NewHash == "b");
+                Check("empty text has zero lines", Models.TextDiff.FromDecodedText("", "", 3, false, false, metadata).MaxLineNumber == 0);
 
                 var preferences = ViewModels.Preferences.Instance;
                 var savedCheck = preferences.Check4UpdatesOnStartup;

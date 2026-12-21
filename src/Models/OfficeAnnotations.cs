@@ -15,6 +15,7 @@ namespace SourceGit.Models
             private Dictionary<string, string> _people;
             private readonly Dictionary<string, string> _digests = [];
             private long _objectBudget = 32 * 1024 * 1024;
+            private byte[] _objectBuffer;
             private long _annotationBudget = 4 * 1024 * 1024;
 
             private static string Attribute(XElement element, string name) =>
@@ -66,9 +67,17 @@ namespace SourceGit.Models
                 var entry = _zip.GetEntry(path) ?? throw new InvalidDataException();
                 if ((_objectBudget -= entry.Length) < 0) throw new OfficePreviewException(old, "ObjectLimit");
                 using var stream = entry.Open();
-                var data = new byte[entry.Length];
-                stream.ReadExactly(data);
-                digest = $"{Path.GetFileName(path)} · {entry.Length:N0} B · SHA-256 {Convert.ToHexString(SHA256.HashData(data))}";
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                _objectBuffer ??= new byte[65536];
+                for (long remaining = entry.Length; remaining > 0;)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var count = (int)Math.Min(remaining, _objectBuffer.Length);
+                    stream.ReadExactly(_objectBuffer, 0, count);
+                    hash.AppendData(_objectBuffer, 0, count);
+                    remaining -= count;
+                }
+                digest = $"{Path.GetFileName(path)} · {entry.Length:N0} B · SHA-256 {Convert.ToHexString(hash.GetHashAndReset())}";
                 _digests.Add(path, digest);
                 return digest;
             }
@@ -95,6 +104,7 @@ namespace SourceGit.Models
             private void ReadSheetDetails(string path, Sheet cells)
             {
                 var objects = new List<string>();
+                var threadedComments = new List<string>();
                 foreach (var (_, type, part) in Relationships(path))
                 {
                     if (type == "comments")
@@ -108,6 +118,8 @@ namespace SourceGit.Models
                             cells[address] = cell with { Comment = Join([author + " · " + PlainText(note)]) };
                         }
                     }
+                    else if (type == "threadedComment")
+                        threadedComments.Add(part);
                     else if (type == "drawing")
                         ReadDrawing(part, cells, objects);
                     else if (type is "oleObject" or "package" or "chart" or "pivotTable")
@@ -115,12 +127,12 @@ namespace SourceGit.Models
                 }
                 // Threaded notes also ship with a compatibility comment. Prefer the
                 // actual conversation for those cells, regardless of relationship order.
-                foreach (var rel in Relationships(path).Where(r => r.Type == "threadedComment"))
+                foreach (var part in threadedComments)
                 {
                     _people ??= Relationships("xl/workbook.xml").Where(r => r.Type == "person")
                         .SelectMany(r => Elements(r.Part, "person"))
                         .ToDictionary(e => Attribute(e, "id"), e => Attribute(e, "displayName"));
-                    foreach (var thread in Elements(rel.Part, "threadedComment").GroupBy(e => Attribute(e, "ref")))
+                    foreach (var thread in Elements(part, "threadedComment").GroupBy(e => Attribute(e, "ref")))
                     {
                         var address = ParseAddress(thread.Key);
                         var comments = thread.Select(e =>

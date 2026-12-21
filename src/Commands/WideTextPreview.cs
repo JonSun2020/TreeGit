@@ -62,14 +62,18 @@ namespace SourceGit.Commands
             var sample = block.AsSpan(0, n);
             if (codePage == 0 && Models.DisplayEncoding.HeaderCodePage(sample) == 0 &&
                 (!allowUnmarkedText || sample.Contains((byte)0))) return null;
-            using var content = new MemoryStream();
+            // A stable local file needs just one result buffer. Pipes and growing files
+            // still use the bounded read loop, including the final EOF check.
+            var length = input is FileStream ? input.Length : 0;
+            if (length > MaxBytes) return null;
+            using var content = new MemoryStream((int)length);
             while (n > 0)
             {
                 if (content.Length + n > MaxBytes) return null;
                 content.Write(block, 0, n);
                 n = await input.ReadAsync(block, token).ConfigureAwait(false);
             }
-            return content.ToArray();
+            return content.Length == content.Capacity ? content.GetBuffer() : content.ToArray();
         }
     }
 }

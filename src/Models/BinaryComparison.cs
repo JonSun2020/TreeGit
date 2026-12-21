@@ -25,6 +25,7 @@ namespace SourceGit.Models
         private readonly FileStream _old;
         private readonly FileStream _new;
         private readonly string _directory;
+        private readonly bool _canChange;
         private List<Page> _pages = [];
         private PageBytes _navigationPage;
         private readonly record struct Page(long Offset, int Length, int Count);
@@ -34,6 +35,7 @@ namespace SourceGit.Models
         public BinaryComparison(string oldFile, string newFile, string ownedDirectory = null, bool shareForLocalPreview = false)
         {
             _directory = ownedDirectory;
+            _canChange = shareForLocalPreview;
             var share = shareForLocalPreview ? FileShare.ReadWrite | FileShare.Delete : FileShare.Read;
             _old = new FileStream(oldFile, FileMode.Open, FileAccess.Read, share);
             try
@@ -65,11 +67,56 @@ namespace SourceGit.Models
             return read;
         }
 
+        // ZipArchive needs a seekable reader. Keep its cursor independent of the
+        // hex view and use the already-open handle, even if the path was replaced.
+        internal Stream OpenRead(bool old, CancellationToken token) =>
+            new SnapshotReader(old ? _old : _new, old ? OldSize : NewSize, token);
+
+        private sealed class SnapshotReader(FileStream file, long length, CancellationToken token) : Stream
+        {
+            public override bool CanRead => true;
+            public override bool CanSeek => true;
+            public override bool CanWrite => false;
+            public override long Length => length;
+            public override long Position
+            {
+                get => _position;
+                set => _position = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            public override long Seek(long offset, SeekOrigin origin) => Position = origin switch
+            {
+                SeekOrigin.Begin => offset,
+                SeekOrigin.Current => checked(Position + offset),
+                SeekOrigin.End => checked(length + offset),
+                _ => throw new ArgumentOutOfRangeException(nameof(origin)),
+            };
+
+            public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+            public override int Read(Span<byte> buffer)
+            {
+                token.ThrowIfCancellationRequested();
+                if (Position >= length) return 0;
+                var count = (int)Math.Min(buffer.Length, length - Position);
+                var read = ReadInto(file, Position, buffer[..count]);
+                Position += read;
+                return read;
+            }
+
+            public override void Flush() { }
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            private long _position;
+        }
+
         public Task ScanAsync(CancellationToken token) => Task.Run(() =>
         {
             var pages = new List<Page>();
-            var oldBuffer = new byte[PageSize];
-            var newBuffer = new byte[PageSize];
+            var needsReads = _canChange || Math.Min(OldSize, NewSize) > 0;
+            var oldBuffer = needsReads ? new byte[PageSize] : Array.Empty<byte>();
+            var newBuffer = needsReads ? new byte[PageSize] : Array.Empty<byte>();
             var total = 0L;
             var length = Length;
             for (long offset = 0; offset < length; offset += PageSize)
@@ -77,6 +124,14 @@ namespace SourceGit.Models
                 token.ThrowIfCancellationRequested();
                 var oldCount = (int)Math.Clamp(OldSize - offset, 0, PageSize);
                 var newCount = (int)Math.Clamp(NewSize - offset, 0, PageSize);
+                // An immutable snapshot's added or deleted tail differs at every byte.
+                if (!_canChange && (oldCount == 0 || newCount == 0))
+                {
+                    var remaining = Math.Max(oldCount, newCount);
+                    pages.Add(new Page(offset, remaining, remaining));
+                    total += remaining;
+                    continue;
+                }
                 var a = oldBuffer.AsSpan(0, ReadInto(_old, offset, oldBuffer.AsSpan(0, oldCount)));
                 var b = newBuffer.AsSpan(0, ReadInto(_new, offset, newBuffer.AsSpan(0, newCount)));
                 var count = CountDifferences(a, b);

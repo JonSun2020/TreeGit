@@ -84,6 +84,20 @@ internal static class BinaryComparisonProbe
                     c.Navigate(BinaryComparison.PageSize - 1, 1, CancellationToken.None) == BinaryComparison.PageSize &&
                     c.Navigate(BinaryComparison.PageSize, -1, CancellationToken.None) == BinaryComparison.PageSize - 1);
             }
+            using (var c = new BinaryComparison(oldFile, newFile))
+            {
+                using var first = c.OpenRead(false, CancellationToken.None);
+                using var second = c.OpenRead(false, CancellationToken.None);
+                first.Seek(-3, SeekOrigin.End);
+                var tail = new byte[8];
+                Check("independent bounded snapshot readers", first.Read(tail) == 3 && first.ReadByte() == -1 &&
+                    second.Position == 0 && second.ReadByte() == 2 && c.Read(false, 0, 1)[0] == 2);
+                using var cancel = new CancellationTokenSource();
+                using var reader = c.OpenRead(true, cancel.Token);
+                cancel.Cancel();
+                try { reader.ReadByte(); throw new Exception("Reader ignored cancellation"); }
+                catch (OperationCanceledException) { Check("snapshot read cancellation", true); }
+            }
             var owned = Path.Combine(dir, "owned"); Directory.CreateDirectory(owned);
             File.Copy(oldFile, Path.Combine(owned, "a")); File.Copy(newFile, Path.Combine(owned, "b"));
             using (var c = new BinaryComparison(Path.Combine(owned, "a"), Path.Combine(owned, "b"), owned))

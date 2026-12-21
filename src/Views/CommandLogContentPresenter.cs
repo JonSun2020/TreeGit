@@ -47,7 +47,7 @@ namespace SourceGit.Views
                         var idx = content.IndexOf(err, StringComparison.Ordinal);
                         if (idx >= 0)
                         {
-                            ChangeLinePart(line.Offset + idx, line.Offset + err.Length + 1, v =>
+                            ChangeLinePart(line.Offset + idx, line.Offset + idx + err.Length, v =>
                             {
                                 var old = v.TextRunProperties.Typeface;
                                 v.TextRunProperties.SetForegroundBrush(Brushes.Red);
@@ -89,8 +89,11 @@ namespace SourceGit.Views
 
         public void OnReceiveCommandLog(string line)
         {
-            AppendText("\n");
-            AppendText(line);
+            // Compact in batches so a long command does not grow the editor forever.
+            if (Log is ViewModels.CommandLog log && line.Length + (long)Document.TextLength > 2 * ViewModels.CommandLog.MaximumLength)
+                ReplaceContent(log.Content);
+            else
+                AppendText(line + Environment.NewLine);
             ScrollToEnd();
         }
 
@@ -100,9 +103,11 @@ namespace SourceGit.Views
 
             if (_textMate == null)
             {
+                if (Log is ViewModels.CommandLog log)
+                    ShowLog(log);
                 _textMate = Models.TextMateHelper.CreateForEditor(this);
                 Models.TextMateHelper.SetGrammarByFileName(_textMate, "Log.log");
-                TextArea.TextView.LineTransformers.Add(new LineStyleTransformer());
+                TextArea.TextView.LineTransformers.Add(_lineStyle);
             }
         }
 
@@ -110,13 +115,30 @@ namespace SourceGit.Views
         {
             base.OnUnloaded(e);
 
-            if (_textMate != null)
-            {
-                _textMate.Dispose();
-                _textMate = null;
-            }
+            if (Log is ViewModels.CommandLog log)
+                log.Unsubscribe(this);
+            TextArea.TextView.LineTransformers.Remove(_lineStyle);
+            _textMate?.Dispose();
+            _textMate = null;
+            var transformers = TextArea.TextView.LineTransformers;
+            for (var i = transformers.Count - 1; i >= 0; i--)
+                if (transformers[i] is TextMateColoringTransformer)
+                    transformers.RemoveAt(i);
+        }
 
-            GC.Collect();
+        private void ReplaceContent(string content)
+        {
+            // A background tokenizer may still be reading the previous document.
+            Document = new TextDocument(content);
+            Document.UndoStack.SizeLimit = 0;
+            CaretOffset = 0;
+        }
+
+        private void ShowLog(ViewModels.CommandLog log)
+        {
+            ReplaceContent(log.Content);
+            if (!log.IsComplete)
+                log.Subscribe(this);
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -130,16 +152,12 @@ namespace SourceGit.Views
 
                 if (change.NewValue is ViewModels.CommandLog newLog)
                 {
-                    Text = newLog.Content;
-                    newLog.Subscribe(this);
-                }
-                else if (change.NewValue is string text)
-                {
-                    Text = text;
+                    if (_textMate != null)
+                        ShowLog(newLog);
                 }
                 else
                 {
-                    Text = string.Empty;
+                    ReplaceContent(change.NewValue as string ?? string.Empty);
                 }
             }
             else if (change.Property.Name == nameof(ActualThemeVariant) && change.NewValue != null)
@@ -148,6 +166,7 @@ namespace SourceGit.Views
             }
         }
 
+        private readonly LineStyleTransformer _lineStyle = new();
         private object _log = null;
         private TextMate.Installation _textMate = null;
     }

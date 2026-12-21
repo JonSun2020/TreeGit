@@ -19,7 +19,11 @@ namespace SourceGit.ViewModels
             set
             {
                 if (SetProperty(ref _remote, value, true))
+                {
                     UseSSH = Models.Remote.IsSSH(value);
+                    if (!_useCredentialManager.HasValue)
+                        OnPropertyChanged(nameof(UseCredentialManager));
+                }
             }
         }
 
@@ -31,11 +35,11 @@ namespace SourceGit.ViewModels
 
         public bool UseCredentialManager
         {
-            get => _useCredentialManager;
+            get => _useCredentialManager ?? (string.IsNullOrEmpty(_remote) || Native.GitSystemProxy.IsHttpUrl(_remote));
             set => SetProperty(ref _useCredentialManager, value);
         }
 
-        private bool UseSystemAuthentication => !_useSSH && _useCredentialManager;
+        private bool UseSystemAuthentication => !_useSSH && UseCredentialManager;
 
         public string SSHKey
         {
@@ -141,28 +145,16 @@ namespace SourceGit.ViewModels
             var token = _cancellation.Token;
             try
             {
-                var succ = await new Commands.Clone(_pageId, _parentFolder, _remote, _local, _useSSH ? _sshKey : "", _extraArgs) { UseCredentialManager = UseSystemAuthentication }
-                    .WithCancellation(token)
+                var systemAuth = UseSystemAuthentication;
+                var saveMode = systemAuth || Native.GitSystemProxy.IsHttpUrl(_remote);
+                var clone = new Commands.Clone(_pageId, _parentFolder, _remote, _local, _useSSH ? _sshKey : "", _extraArgs) { UseCredentialManager = systemAuth };
+                var succ = await clone.WithCancellation(token)
                     .Use(log)
                     .ExecAsync();
                 if (!succ || token.IsCancellationRequested)
                     return false;
 
-                var path = _parentFolder;
-                if (!string.IsNullOrEmpty(_local))
-                {
-                    path = Path.GetFullPath(Path.Combine(path, _local));
-                }
-                else
-                {
-                    var name = Path.GetFileName(_remote)!;
-                    if (name.EndsWith(".git", StringComparison.Ordinal))
-                        name = name.Substring(0, name.Length - 4);
-                    else if (name.EndsWith(".bundle", StringComparison.Ordinal))
-                        name = name.Substring(0, name.Length - 7);
-
-                    path = Path.GetFullPath(Path.Combine(path, name));
-                }
+                var path = clone.CredentialScope;
 
                 if (!Directory.Exists(path))
                 {
@@ -178,11 +170,11 @@ namespace SourceGit.ViewModels
                         .SetAsync("remote.origin.sshkey", _sshKey);
                 }
 
-                if (UseSystemAuthentication)
+                if (saveMode)
                 {
-                    var modeSaved = await new Commands.Config(path).Use(log).SetAsync("sourcegit.credentialmanager", "true");
+                    var modeSaved = await new Commands.Config(path).Use(log).SetAsync("sourcegit.credentialmanager", systemAuth ? "true" : "false");
                     setupSucceeded &= modeSaved;
-                    if (modeSaved) Native.RepositoryCredentials.SetCredentialManagerMode(path, true);
+                    if (modeSaved) Native.RepositoryCredentials.SetCredentialManagerMode(path, systemAuth);
                 }
                 if (!setupSucceeded) OnCommandFailed(App.Text("TreeGit.Clone.SettingsIncomplete"));
 
@@ -270,7 +262,7 @@ namespace SourceGit.ViewModels
         private string _pageId = string.Empty;
         private string _remote = string.Empty;
         private bool _useSSH = false;
-        private bool _useCredentialManager = true;
+        private bool? _useCredentialManager;
         private string _sshKey = string.Empty;
         private string _parentFolder = string.Empty;
         private string _defaultCloneDir = string.Empty;

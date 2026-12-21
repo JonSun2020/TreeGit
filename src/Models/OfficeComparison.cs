@@ -158,9 +158,14 @@ namespace SourceGit.Models
                 if (size > 32 * 1024 * 1024) throw new OfficePreviewException(old, "FileLimit");
                 try
                 {
-                    var bytes = snapshot.Read(old, 0, (int)size);
-                    if (bytes.AsSpan().StartsWith(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 }))
+                    using var input = snapshot.OpenRead(old, token);
+                    Span<byte> header = stackalloc byte[8];
+                    input.ReadExactly(header);
+                    input.Position = 0;
+                    ReadOnlySpan<byte> compound = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+                    if (header.SequenceEqual(compound))
                     {
+                        var bytes = snapshot.Read(old, 0, (int)size);
                         // A compound container alone may be an old .doc/.xls with the wrong extension.
                         bool HasStream(string name) => bytes.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(name + "\0")) >= 0;
                         if (HasStream("EncryptionInfo") && HasStream("EncryptedPackage"))
@@ -169,7 +174,8 @@ namespace SourceGit.Models
                             return legacy(new LegacyOffice(bytes, old, token));
                         throw new OfficePreviewException(old, "Compound");
                     }
-                    using var package = new Package(bytes, old, token);
+                    using var buffered = new BufferedStream(input, 16384);
+                    using var package = new Package(buffered, old, token);
                     return parse(package);
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or XmlException or FormatException
@@ -204,9 +210,9 @@ namespace SourceGit.Models
             return (row, col);
         }
 
-        private sealed partial class Package(byte[] data, bool old, CancellationToken token) : IDisposable
+        private sealed partial class Package(Stream data, bool old, CancellationToken token) : IDisposable
         {
-            private readonly ZipArchive _zip = new(new MemoryStream(data, false), ZipArchiveMode.Read);
+            private readonly ZipArchive _zip = new(data, ZipArchiveMode.Read, leaveOpen: true);
             private long _remaining = 24 * 1024 * 1024;
             private int _items = MaxEntries;
             private long _textRemaining = 12 * 1024 * 1024;

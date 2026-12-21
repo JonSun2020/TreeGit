@@ -131,7 +131,7 @@ namespace SourceGit.ViewModels
         }
 
         private string _content = string.Empty;
-        private const int MaximumLength = 512 * 1024;
+        internal const int MaximumLength = 512 * 1024;
         private Models.BoundedTextBuffer _buffer = new(MaximumLength);
         private bool _truncated;
         private List<Models.ICommandLogReceiver> _receivers = new List<Models.ICommandLogReceiver>();

@@ -173,11 +173,12 @@ namespace SourceGit
             var builder = AppBuilder.Configure<App>();
             builder.UsePlatformDetect();
             builder.LogToTrace();
-            builder.WithInterFont();
-            builder.With(new FontManagerOptions()
+            // Windows uses the system UI families specified in Fonts.axaml.
+            if (!OperatingSystem.IsWindows())
             {
-                DefaultFamilyName = "fonts:Inter#Inter"
-            });
+                builder.WithInterFont();
+                builder.With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
+            }
             builder.ConfigureFonts(manager =>
             {
                 var monospace = new EmbeddedFontCollection(

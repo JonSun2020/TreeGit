@@ -11,16 +11,23 @@ namespace SourceGit.Models
 
         internal static TextDiff FromDecodedText(string before, string after, int context, bool ignoreSpace, bool ignoreCR, DiffResult original)
         {
+            var result = new TextDiff
+            {
+                IsDisplayOnly = true,
+                OldHash = original.OldHash, NewHash = original.NewHash, OldMode = original.OldMode, NewMode = original.NewMode,
+            };
+            if (before == after)
+            {
+                result.MaxLineNumber = before.Length == 0 ? 0 : before.AsSpan().Count('\n') + 1;
+                return result;
+            }
+
             var oldLines = LinesOf(before);
             var newLines = LinesOf(after);
+            result.MaxLineNumber = Math.Max(oldLines.Length, newLines.Length);
             var oldKeys = Keys(oldLines);
             var newKeys = Keys(newLines);
             var pairs = MergeConflictComparison.AlignLines(oldKeys, newKeys);
-            var result = new TextDiff
-            {
-                IsDisplayOnly = true, MaxLineNumber = Math.Max(oldLines.Length, newLines.Length),
-                OldHash = original.OldHash, NewHash = original.NewHash, OldMode = original.OldMode, NewMode = original.NewMode,
-            };
             var hunks = new List<(int Start, int End)>();
             for (var i = 0; i < pairs.Count; i++)
             {
