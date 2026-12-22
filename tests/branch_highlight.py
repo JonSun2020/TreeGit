@@ -24,7 +24,7 @@ root = new_fixture(parent, 'TreeGit h ')
 repo = root / 'repo'
 repo.mkdir()
 env = os.environ.copy()
-env.update(GIT_CONFIG_GLOBAL=str(root / 'global.gitconfig'), GIT_CONFIG_NOSYSTEM='1')
+env.update(GIT_CONFIG_GLOBAL=str(root / 'global.gitconfig'), GIT_CONFIG_NOSYSTEM='1', TREEGIT_TEST_MENU_PROBE='1')
 fixture = os.environ.get('TREEGIT_BRANCH_FIXTURE')
 manifest = json.loads(Path(fixture).read_text()) if fixture else None
 target = None
@@ -130,6 +130,9 @@ try:
     tool('ui_select_view', repo=str(repo), view='history')
     tool('ui_graph', repo=str(repo), mode='all', showRemotes=True)
     until(lambda: not state()['graphLoading'] and state()['historyRows'])
+    # Highlighting preserves collapsed folders. Reveal the remote before checking its rendered color.
+    tool('ui_layout', action='test_menu', text='sidebar_folders_open')
+    until(lambda: any(b['reference'] == 'refs/remotes/origin/main' for b in state()['remoteBranchTargets'] or []))
     owned = [line.split()[0] for line in subprocess.check_output(['wmctrl', '-lp'], text=True).splitlines() if int(line.split()[2]) == pid]
     assert len(owned) == 1
     subprocess.run(['wmctrl', '-i', '-a', owned[0]], check=True)

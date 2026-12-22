@@ -58,6 +58,7 @@ class Client:
         # Make an AI connection race a desktop that the user already opened.
         # The endpoint must wait for that process, not open a competing window.
         gui_environment['TREEGIT_TEST_DESKTOP_STARTUP_DELAY_MS'] = '3000'
+        gui_environment['TREEGIT_TEST_MENU_PROBE'] = '1'
         gui_environment['TREEGIT_TEST_POINTER_TRACE'] = str(out / 'pointer-events.jsonl')
         self.gui_process = subprocess.Popen([str(exe)], stdin=subprocess.DEVNULL, stdout=self.error,
                                             stderr=self.error, env=gui_environment)
@@ -417,24 +418,70 @@ try:
         check('narrow commit branch header keeps its action visible ' + theme, more['enabled'] and not more['outsideParentBorder'] and header['badgeVisibleHeight'] >= header['badge']['height'] * .99)
         check('long branch label wraps with its entire frame inside the viewport ' + theme, header['primaryDesiredHeight'] > 35 and header['primaryDesiredWidth'] <= header['primaryViewport']['width'] + .5 and header['primaryDesiredHeight'] <= header['primaryViewport']['height'] + .5)
         capture('commit-branch-narrow-' + theme.lower())
-    def verify_scope(sha):
-        current = until(lambda: repository_state() if (repository_state().get('commitBranchHighlights') or {}).get('sha') == sha and not repository_state()['detailBranchesLoading'] else None)
+    def sidebar(action='inspect'):
+        return client.tool('ui_layout', {'action': 'test_menu', 'text': action})
+
+    def scope_state(sha):
+        current = repository_state()
         scope = current['commitBranchHighlights']
-        rows = (scope['local'] or []) + (scope['remote'] or [])
-        actual = set(git('for-each-ref', '--contains=' + sha, '--format=%(refname)', 'refs/heads/', 'refs/remotes/').splitlines())
-        assert {r['reference'] for r in rows} == actual, (scope, actual)
-        assert all(r['level'] == (2 if r['reference'] == current['detailBranches']['primary'] else 1) for r in rows), scope
+        if (scope and scope['sha'] == sha and current['detailCommit'] == sha and
+                current['detailBranches'] and not current['detailBranchesLoading'] and not current['graphLoading']):
+            return current
+
+    def verify_scope(sha):
+        # Metadata covers all refs, but only expanded folders contribute branch rows.
+        refs = git('for-each-ref', '--contains=' + sha, '--format=%(refname)%09%(upstream)',
+                   'refs/heads/', 'refs/remotes/').splitlines()
+        upstream = {name: tracking for name, _, tracking in (line.partition('\t') for line in refs)}
+        actual = set(upstream)
+        def ready():
+            current = scope_state(sha)
+            if current:
+                scope = current['commitBranchHighlights']
+                rows = (scope['local'] or []) + (scope['remote'] or [])
+                if {r['reference'] for r in rows} == actual:
+                    return current, scope, rows
+        current, scope, rows = until(ready)
+        detail = current['detailBranches']
+        primary = detail['primary']
+        assert scope['total'] == detail['total'] == len(rows) == len(actual), (scope, detail, actual)
+        for side, prefix in [('local', 'refs/heads/'), ('remote', 'refs/remotes/')]:
+            assert {r['reference'] for r in scope[side]} == {name for name in actual if name.startswith(prefix)}, (scope, actual)
+        assert not detail['branchesTruncated'] and set(detail['branches']) == actual, (detail, actual)
+        assert scope['primary'] == primary and primary in actual, (scope, detail)
+        paired = {primary, upstream[primary]} | {name for name, tracking in upstream.items() if tracking == primary}
+        assert all(r['level'] == (2 if r['reference'] in paired else 1) for r in rows), (scope, paired)
         return current, scope, rows
+
+    select_header(unique)
+    sidebar('sidebar_folders_close')
     select_header(middle)
+    folded = until(lambda: scope_state(middle))
+    folders = {f['path']: f for f in sidebar()['sidebarFolders']}
+    check('history preserves collapsed branch folders and paints their coverage lightly',
+          all(path in folders and not folders[path]['expanded'] and folders[path]['level'] == 1
+              for path in ['refs/heads/feature', 'refs/remotes/origin']))
+    check('folded folders retain the full branch count and hidden primary reference',
+          folded['commitBranchHighlights']['total'] == 3 and folded['sidebarSelectedBranch'] == 'refs/heads/' + long_name)
+    sidebar('sidebar_folders_open')
     current, scope, rows = verify_scope(middle)
     check('all containing local and remote branches receive a background highlight', len(rows) == 3 and len(scope['local']) == 2 and len(scope['remote']) == 1)
     check('the darker sidebar branch matches the metadata primary branch', [r['reference'] for r in rows if r['level'] == 2] == [current['detailBranches']['primary']])
     check('an inferred primary branch carries the inferred tooltip note', scope['inferred'] and any('推定' in r['note'] for r in rows if r['level'] == 2))
-    until(lambda: all(any(b['reference'] == r['reference'] for b in (repository_state()['localBranchTargets'] or []) + (repository_state()['remoteBranchTargets'] or [])) for r in rows))
-    check('all containing branch folders expand automatically', current['localBranchTreeVisible'] and current['remoteBranchTreeVisible'])
-    rendered = {t['reference']: t for t in until(lambda: layout() if len(layout().get('sidebarCommitTints', [])) >= 3 else None)['sidebarCommitTints']}
-    painted = layout()
-    shades = {t['reference']: t for t in painted['sidebarCommitShades']}
+    def visible_branches():
+        current = repository_state()
+        return {b['reference'] for b in (current['localBranchTargets'] or []) + (current['remoteBranchTargets'] or [])}
+    expected = {r['reference'] for r in rows}
+    until(lambda: expected <= visible_branches())
+    check('explicit folder expansion reveals every containing branch without moving history',
+          current['localBranchTreeVisible'] and current['remoteBranchTreeVisible'] and current['historySelectedCommits'] == [middle])
+    def painted_branches():
+        painted = layout()
+        rendered = {t['reference']: t for t in painted['sidebarCommitTints']}
+        shades = {t['reference']: t for t in painted['sidebarCommitShades']}
+        if expected <= rendered.keys() and expected <= shades.keys():
+            return painted, rendered, shades
+    painted, rendered, shades = until(painted_branches)
     check('sidebar uses theme-related primary and lighter coverage backgrounds', all(rendered[r['reference']]['opacity'] == 1 and rendered[r['reference']]['color'] == painted['selectedBranchBackground'] and shades[r['reference']]['color'] == painted['primaryBranchBackground'] and shades[r['reference']]['opacity'] == (1 if r['level'] == 2 else 0) for r in rows))
     capture('commit-all-branch-highlights')
     select_header(unique)
@@ -446,7 +493,8 @@ try:
     local_ref = 'refs/heads/' + long_name
     tree = git('rev-parse', feature_tip + '^{tree}')
     local_new = git('commit-tree', tree, '-p', feature_tip, '-m', 'Local newer tip')
-    remote_middle = git('commit-tree', tree, '-p', feature_tip, '-m', 'Remote intermediate selection')
+    # The remote contains the local change via a merge, not its own first-parent line.
+    remote_middle = git('commit-tree', tree, '-p', revision, '-p', feature_tip, '-m', 'Remote intermediate selection')
     remote_new = git('commit-tree', tree, '-p', remote_middle, '-m', 'Remote newer tip')
     git('update-ref', local_ref, local_new); git('update-ref', remote_ref, remote_new)
     client.tool('ui_refresh', {'repo': str(repo)})
@@ -484,29 +532,49 @@ try:
             return row if key is not None and time.monotonic() - stable_since >= .15 else None
         native_click(until(stable_row))
         until(lambda: repository_state()['historySelectedCommits'] == [sha], timeout=3)
-    def collapse_group(prefix, state_name):
-        if repository_state()[state_name]:
-            native_click(next(b['screen'] for b in layout()['buttons'] if 'group_expander' in b['classes'] and b['text'].startswith(prefix)))
-            until(lambda: not repository_state()[state_name])
     def selected_branch(sha, reference, local):
-        current = repository_state()
-        expected = current['localBranchSelection'] if local else current['remoteBranchSelection']
-        return current if current['historySelectedCommits'] == [sha] and expected == [reference] and not current['detailBranchesLoading'] else None
+        current = scope_state(sha)
+        if (current and current['historySelectedCommits'] == [sha] and current['sidebarSelectedBranch'] == reference and
+                current['localBranchSelection'] == ([reference] if local else []) and
+                current['remoteBranchSelection'] == ([] if local else [reference])):
+            return current
+
+    def click_with_closed_group(sha, reference, side):
+        name = side.capitalize() + 'BranchGroup'
+        visible = side + 'BranchTreeVisible'
+        def toggle():
+            native_click(next(b['screen'] for b in layout()['buttons'] if b['name'] == name))
+        assert repository_state()[visible] and reference in visible_branches()
+        toggle()
+        until(lambda: not repository_state()[visible])
+        click_commit(sha)
+        current = until(lambda: scope_state(sha))
+        group = next(g for g in sidebar()['sidebarGroups'] if g['name'] == name)
+        light = layout()['selectedBranchBackground']
+        check(side + ' history click retains the closed group and its light coverage hint',
+              not current[visible] and not group['expanded'] and group['covered'] and
+              group['background'] == group['renderedBackground'] == light)
+        check(side + ' hidden selection preserves branch intent without selecting an unrelated row',
+              current['sidebarSelectedBranch'] == reference and not current['localBranchSelection'] and not current['remoteBranchSelection'])
+        toggle()
+        until(lambda: repository_state()[visible] and reference in visible_branches())
+        current, scope, rows = verify_scope(sha)
+        check(side + ' reopening exposes the highlighted primary and preserves the intermediate commit',
+              current['historySelectedCommits'] == [sha] and scope['primary'] == reference and
+              any(r['reference'] == reference and r['level'] == 2 for r in rows))
+        click_commit(sha)
+        return until(lambda: selected_branch(sha, reference, side == 'local'))
+
     select_header(unique)
-    collapse_group('分支', 'localBranchTreeVisible')
-    click_commit(feature_tip)
-    chosen = until(lambda: selected_branch(feature_tip, local_ref, True))
-    check('a real history-row click prefers an untracked local branch over a containing remote', chosen['localBranchSelection'] == [local_ref] and not chosen['remoteBranchSelection'])
-    until(lambda: any(b['reference'] == local_ref for b in repository_state()['localBranchTargets'] or []))
-    check('history-row selection expands the local group and nested branch folder', repository_state()['localBranchTreeVisible'])
+    sidebar('sidebar_folders_open')
+    until(lambda: {local_ref, remote_ref} <= visible_branches())
+    chosen = click_with_closed_group(feature_tip, local_ref, 'local')
+    check('a real history-row click prefers the local origin over a remote merge',
+          set(chosen['detailBranches']['branches']) == {local_ref, remote_ref})
     check('sidebar highlighting keeps an intermediate commit selected instead of jumping to the branch tip', chosen['detailCommit'] == feature_tip and feature_tip != local_new)
     capture('history-click-local-sidebar')
-    collapse_group('远程', 'remoteBranchTreeVisible')
-    click_commit(remote_middle)
-    chosen = until(lambda: selected_branch(remote_middle, remote_ref, False))
+    chosen = click_with_closed_group(remote_middle, remote_ref, 'remote')
     check('a real remote-only commit click selects its remote branch', chosen['remoteBranchSelection'] == [remote_ref] and not chosen['localBranchSelection'])
-    until(lambda: any(b['reference'] == remote_ref for b in repository_state()['remoteBranchTargets'] or []))
-    check('remote selection expands the group and ancestor folders', repository_state()['remoteBranchTreeVisible'])
     check('remote sidebar highlighting also preserves the clicked intermediate commit', chosen['detailCommit'] == remote_middle and remote_middle != remote_new)
     capture('history-click-remote-sidebar')
     for sha in [feature_tip, remote_middle, unique, remote_middle, feature_tip]:
@@ -517,6 +585,8 @@ try:
     git('branch', 'local/merged-tip', middle)
     client.tool('ui_refresh', {'repo': str(repo)})
     until(lambda: not repository_state()['graphLoading'] and any(b['reference'] == exact_local for b in repository_state()['loadedBranches']))
+    sidebar('sidebar_folders_open')
+    until(lambda: exact_local in visible_branches())
     click_commit(middle)
     until(lambda: selected_branch(middle, exact_local, True))
     check('an exact local branch tip wins over another local branch merely containing the commit', repository_state()['localBranchSelection'] == [exact_local])
@@ -526,9 +596,25 @@ try:
     git('config', 'branch.tracking/remote.merge', 'refs/heads/folder/selection')
     client.tool('ui_refresh', {'repo': str(repo)})
     until(lambda: not repository_state()['graphLoading'] and any(b['reference'] == 'refs/heads/tracking/remote' and b['upstream'] == remote_ref for b in repository_state()['loadedBranches']))
+    sidebar('sidebar_folders_open')
+    until(lambda: 'refs/heads/tracking/remote' in visible_branches())
     click_commit(remote_middle)
+    until(lambda: selected_branch(remote_middle, remote_ref, False))
+    current, scope, rows = verify_scope(remote_middle)
+    check('history highlights only the remote when its tracking branch is still behind',
+          not scope['local'] and scope['primary'] == remote_ref and len(rows) == 1)
+
+    def open_remote_result():
+        client.tool('ui_select_view', {'repo': str(repo), 'view': 'search'})
+        client.tool('ui_search', {'repo': str(repo), 'method': 'sha', 'query': remote_middle, 'currentBranchOnly': False})
+        until(lambda: not repository_state()['searchQuerying'] and repository_state()['searchResultCount'] == 1)
+        client.tool('ui_search', {'repo': str(repo), 'select': remote_middle, 'open': True})
+        until(lambda: not repository_state()['graphLoading'] and not repository_state()['searchActive'])
+
+    open_remote_result()
     chosen = until(lambda: selected_branch(remote_middle, 'refs/heads/tracking/remote', True))
-    check('a local tracking branch is preferred even when it has not fetched the clicked remote commit', chosen['localBranchSelection'] == ['refs/heads/tracking/remote'])
+    check('opening a search result focuses the tracking branch without inventing local containment',
+          chosen['detailBranches']['branches'] == [remote_ref] and chosen['commitBranchHighlights']['primary'] == remote_ref)
     # Watcher refreshes replace branch-tree nodes independently of commit details.
     # Selection must remain usable throughout, without waiting for another query.
     for repeat in range(4):
@@ -552,18 +638,18 @@ try:
     until(lambda: selected_branch(middle, 'refs/heads/main', True))
     check('commit-to-sidebar synchronization retains graph mode and remote visibility', repository_state()['graphMode'] == 1 and not repository_state()['graphShowRemotes'])
     check('commit-to-sidebar synchronization retains the graph lanes and checked-out branch', shape == [(c['sha'], c['x']) for c in repository_state()['graphCommits']] and before_navigation == (git('rev-parse', 'HEAD'), git('status', '--porcelain=v1')))
-    client.tool('ui_select_view', {'repo': str(repo), 'view': 'search'})
-    client.tool('ui_search', {'repo': str(repo), 'method': 'sha', 'query': remote_middle})
-    until(lambda: not repository_state()['searchQuerying'] and repository_state()['searchResultCount'] > 0)
-    client.tool('ui_search', {'repo': str(repo), 'select': remote_middle, 'open': True})
-    until(lambda: selected_branch(remote_middle, remote_ref, False) if not repository_state()['graphLoading'] and not repository_state()['searchActive'] else None)
-    check('search-result navigation still selects and expands its matching branch', repository_state()['remoteBranchSelection'] == [remote_ref])
+    open_remote_result()
+    chosen = until(lambda: selected_branch(remote_middle, remote_ref, False))
+    check('search navigation keeps the open remote group and selects its matching branch',
+          chosen['remoteBranchTreeVisible'] and remote_ref in visible_branches())
     current, scope, rows = verify_scope(remote_middle)
     check('search double-open applies the same complete branch-background logic', rows == scope['remote'] and len(rows) == 1 and rows[0]['reference'] == remote_ref and rows[0]['level'] == 2)
     client.tool('ui_graph', {'repo': str(repo), 'mode': 'current', 'showRemotes': False})
     until(lambda: not repository_state()['graphLoading'])
     select_header(middle)
-    verify_scope(middle)
+    current, scope, rows = verify_scope(middle)
+    check('current-only history paints the main tracking pair dark while retaining all containing branches',
+          {r['reference'] for r in rows if r['level'] == 2} == {'refs/heads/main', 'refs/remotes/origin/main'})
     native_click(next(b for b in repository_state()['localBranchTargets'] if b['reference'] == local_ref))
     until(lambda: repository_state()['commitBranchHighlights'] is None)
     client.tool('ui_refresh', {'repo': str(repo)})
