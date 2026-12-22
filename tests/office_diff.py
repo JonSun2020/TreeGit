@@ -302,10 +302,13 @@ def main():
     compiler = max((dot / 'sdk').glob('10.*/Roslyn/bincore/csc.dll'), key=lambda p: p.stat().st_mtime)
     refs = max((dot / 'packs/Microsoft.NETCore.App.Ref').glob('10.*/ref/net10.0'))
     probe = BIN / ('OfficeProbe-' + uuid.uuid4().hex + '.dll')
-    with tempfile.TemporaryDirectory(prefix='treegit-office-') as temp:
-        repo = Path(temp)
+    # The Windows runner's default TEMP can use an 8.3 alias. Avalonia's
+    # storage provider returns the full path, so give the probe the same spelling.
+    parent = os.environ.get('RUNNER_TEMP') if os.environ.get('GITHUB_ACTIONS') == 'true' else None
+    with tempfile.TemporaryDirectory(prefix='treegit-office-', dir=parent) as temp:
+        repo = Path(temp).resolve(strict=True)
         env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
-        env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=str(repo / 'empty.config'), TEMP=temp, TMP=temp)
+        env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=str(repo / 'empty.config'), TEMP=str(repo), TMP=str(repo))
         try:
             references = [*refs.glob('*.dll'), *BIN.glob('Avalonia*.dll'), BIN / 'CommunityToolkit.Mvvm.dll', BIN / 'SourceGit.dll']
             subprocess.run([dot / 'dotnet.exe', compiler, '-nologo', '-nowarn:1701', '-target:exe', '-out:' + str(probe),
