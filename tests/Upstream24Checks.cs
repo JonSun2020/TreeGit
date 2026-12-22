@@ -34,8 +34,15 @@ namespace SourceGit.Tests
             await Git("config", "core.autocrlf", "false");
             await File.WriteAllTextAsync(Path.Combine(repo, ".gitignore"), "ignored.data\n");
             await File.WriteAllTextAsync(Path.Combine(repo, "value.txt"), "base\n");
+            const string wideText = "状态\nline";
+            await File.WriteAllTextAsync(Path.Combine(repo, "wide.txt"), wideText, System.Text.Encoding.Unicode);
             await Git("add", "."); await Git("commit", "-m", "Base");
             var baseline = await Git("rev-parse", "HEAD");
+            var wide = await Commands.WideTextPreview.ReadAsync(repo, baseline, "wide.txt", null, 0);
+            check("wide text: automatic UTF-16LE decoding reads the Git pipe", wide != null &&
+                Models.DisplayEncoding.HeaderCodePage(wide) == 1200 && Models.DisplayEncoding.Decode(wide) == wideText);
+            var plain = await Commands.WideTextPreview.ReadAsync(repo, baseline, "value.txt", null, 0, allowUnmarkedText: true);
+            check("wide text: the unmarked comparison side reads the Git pipe", plain != null && Models.DisplayEncoding.Decode(plain) == "base\n");
             await File.WriteAllTextAsync(Path.Combine(repo, "untracked1"), "one");
             await File.WriteAllTextAsync(Path.Combine(repo, "untracked2"), "two");
             check("upstream24: local changes are counted without a tracking branch",

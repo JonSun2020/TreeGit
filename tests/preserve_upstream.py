@@ -82,6 +82,14 @@ for name in files:
                     missing.pop(binding, None)
         assert not missing, (name,label,dict(missing))
         checks.append(f'{name}: all original {label} retained')
+# The history menu uses one cherry-pick caption for single and multiple
+# selections. Export now produces an HTML report, with patch saving still
+# available from the changed-file menu. Verify each replacement in every locale.
+commit_keys = {
+    'Text.CommitCM.CherryPick': 'Text.CommitMenu.CherryPick',
+    'Text.CommitCM.CherryPickMultiple': 'Text.CommitMenu.CherryPick',
+    'Text.CommitCM.SaveAsPatch': 'Text.CommitReport.Menu',
+}
 for p in (root/'src/Resources/Locales').glob('*.axaml'):
     old=subprocess.check_output(['git','show','upstream-c0f40a2:'+p.relative_to(root).as_posix()],cwd=root).decode('utf-8-sig')
     removed = {
@@ -97,7 +105,9 @@ for p in (root/'src/Resources/Locales').glob('*.axaml'):
         )),
     }
     current = set(re.findall(r'x:Key="([^"]+)"',p.read_text(encoding='utf-8-sig')))
-    assert set(re.findall(r'x:Key="([^"]+)"',old)) - removed <= current
+    original = set(re.findall(r'x:Key="([^"]+)"',old)) - removed
+    required = {commit_keys.get(key, key) for key in original} | {'Text.FileCM.SaveAsPatch'}
+    assert required <= current, (p.name, sorted(required - current))
     assert not (current & removed) and 'Text.ScanRepositories.NoRoot' in current
-checks.append('upstream localization resource keys retained outside the removed scan and display preferences')
+checks.append('upstream localization keys and their current menu replacements verified')
 print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False,indent=2))

@@ -52,10 +52,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Install the image reader for pixel checks
+      - name: Install the image and Office fixture libraries
         shell: pwsh
         run: |
-          python -m pip install --only-binary=:all: Pillow==12.2.0
+          python -m pip install --only-binary=:all: Pillow==12.2.0 python-docx==1.2.0 openpyxl==3.1.5
       - name: Verify languages, table resizing, independent viewers and real merge results
         shell: pwsh
         run: |
@@ -130,6 +130,50 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/command_pipes.py src/bin/Debug/net10.0/SourceGit.exe "$env:RUNNER_TEMP/replay-safety-results" --replays
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Verify Office comparisons, standalone file comparison and offline HTML reports
+        timeout-minutes: 10
+        shell: python
+        run: |
+          import json, os, shutil, subprocess, sys, tempfile
+          from pathlib import Path
+
+          if not __debug__:
+              raise RuntimeError('Regression assertions must be enabled')
+          app = Path('src/bin/Debug/net10.0')
+          assert (app / 'git/cmd/git.exe').is_file(), 'Report checks require the bundled Git'
+          os.environ['DOTNET_ROOT'] = str(Path(shutil.which('dotnet')).parent)
+          temp = Path(os.environ['RUNNER_TEMP'])
+          # Keep fixtures, HTML, screenshots and diagnostic paths out of the uploaded artifact.
+          with tempfile.TemporaryDirectory(dir=temp, prefix='TreeGit comparison checks ') as folder:
+              out = Path(folder)
+              completed = {}
+              for probe, flags, expected in [('OfficeDiffProbe.cs', [], 114), ('FileCompareProbe.cs', ['--files'], 59)]:
+                  result = out / (probe + '.json')
+                  subprocess.run([sys.executable, 'tests/office_diff.py', *flags, '--result', result], check=True)
+                  data = json.loads(result.read_text('utf-8'))
+                  assert data == {'probe': probe, 'completed': expected}, probe
+                  completed[probe] = data['completed']
+
+              browsers = [Path(os.environ[key]) / path for key in ('ProgramFiles', 'ProgramFiles(x86)')
+                          for path in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe')]
+              browser = next((item for item in browsers if item.is_file()), None)
+              assert browser, 'A Chromium browser is required for offline report checks'
+              subprocess.run([sys.executable, 'tests/commit_report.py', app / 'SourceGit.exe', out],
+                             env=dict(os.environ, TREEGIT_REPORT_CHROME=str(browser)), check=True)
+              data = json.loads((out / 'commit-report.json').read_text('utf-8'))
+              assert data['failure'] is None and data['fixtureRemoved'] is True
+              assert data['completed'] == len(data['checks']) == len(set(data['checks'])) == 23
+              assert data['checks'][-1].startswith('Chromium verified ')
+              profile = json.loads((out / 'profile-reuse.json').read_text('utf-8'))
+              assert profile['originalPreferencesRestored'] and profile['temporaryProfileRemoved']
+              completed['commitReportWithBrowser'] = data['completed']
+
+          with (temp / 'comparison-checks.json').open('x', encoding='utf-8') as report:
+              json.dump({'sourceCommit': os.environ['GITHUB_SHA'], 'runId': os.environ['GITHUB_RUN_ID'],
+                         'attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'completed': completed, 'failure': None}, report)
       - name: Verify native rebase recovery and commit-draft preservation
         shell: pwsh
         run: python tests/rebase_safety.py src/bin/Debug/net10.0/SourceGit.exe "$env:RUNNER_TEMP/rebase-safety-results"
@@ -178,6 +222,7 @@ jobs:
         with:
           name: TreeGit-cancellation-results
           path: |
+            ${{ runner.temp }}/comparison-checks.json
             ${{ runner.temp }}/text-diff-lifetime-results/*.json
             ${{ runner.temp }}/credential-dropdown-results/*.json
             ${{ runner.temp }}/cancellation-results

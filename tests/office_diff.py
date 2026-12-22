@@ -1,6 +1,8 @@
 """Windows smoke test after dotnet build src/SourceGit.csproj (python-docx >= 1.2, openpyxl, Pillow)."""
+import argparse
+import json
 import os
-import sys
+import re
 import shutil
 import subprocess
 import tempfile
@@ -289,7 +291,11 @@ def fixtures(repo, git, env):
 
 
 def main():
-    pair = '--files' in sys.argv
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--files', action='store_true')
+    parser.add_argument('--result', type=Path)
+    args = parser.parse_args()
+    pair = args.files
     source = 'FileCompareProbe.cs' if pair else 'OfficeDiffProbe.cs'
     dot = Path(os.environ['DOTNET_ROOT'])
     git = shutil.which('git')
@@ -337,9 +343,15 @@ def main():
                                     env=env, timeout=70, cwd=repo, stdout=subprocess.PIPE)
             print(result.stdout.decode('utf-8', errors='replace'))
             result.check_returncode()
-            assert result.stdout.count(b'PASS ') == (59 if pair else 114)
+            expected = 59 if pair else 114
+            numbers = [int(number) for number in re.findall(rb'(?m)^PASS (\d+) ', result.stdout)]
+            if numbers != list(range(1, expected + 1)):
+                raise RuntimeError(f'{source} did not complete all {expected} checks in order')
         finally:
             probe.unlink(missing_ok=True)
+    if args.result:
+        with args.result.open('x', encoding='utf-8') as report:
+            json.dump({'probe': source, 'completed': len(numbers)}, report)
 
 
 if __name__ == '__main__':

@@ -19,9 +19,11 @@ namespace SourceGit.Commands
             if (revision == null)
             {
                 var file = new FileInfo(Path.Combine(repo, path));
-                if (!file.Exists || file.Length > MaxBytes || (file.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+                if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+                var length = file.Length;
+                if (length > MaxBytes) return null;
                 await using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                return await ReadTextBytesAsync(stream, codePage, allowUnmarkedText, token).ConfigureAwait(false);
+                return await ReadTextBytesAsync(stream, codePage, allowUnmarkedText, token, (int)length).ConfigureAwait(false);
             }
 
             var start = new ProcessStartInfo(Native.OS.GitExecutable)
@@ -54,7 +56,8 @@ namespace SourceGit.Commands
             }
         }
 
-        private static async Task<byte[]> ReadTextBytesAsync(Stream input, int codePage, bool allowUnmarkedText, CancellationToken token)
+        private static async Task<byte[]> ReadTextBytesAsync(Stream input, int codePage, bool allowUnmarkedText,
+            CancellationToken token, int fileLength = 0)
         {
             var block = new byte[8192];
             var firstRead = codePage == 0 && !allowUnmarkedText ? 4 : block.Length;
@@ -62,11 +65,9 @@ namespace SourceGit.Commands
             var sample = block.AsSpan(0, n);
             if (codePage == 0 && Models.DisplayEncoding.HeaderCodePage(sample) == 0 &&
                 (!allowUnmarkedText || sample.Contains((byte)0))) return null;
-            // A stable local file needs just one result buffer. Pipes and growing files
-            // still use the bounded read loop, including the final EOF check.
-            var length = input is FileStream ? input.Length : 0;
-            if (length > MaxBytes) return null;
-            using var content = new MemoryStream((int)length);
+            // Git stdout can be a non-seekable FileStream on Windows. Only the
+            // local file caller supplies a size hint. Always bound the actual reads.
+            using var content = new MemoryStream(fileLength);
             while (n > 0)
             {
                 if (content.Length + n > MaxBytes) return null;

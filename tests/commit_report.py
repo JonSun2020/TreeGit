@@ -359,7 +359,10 @@ def latest(batch):
                                   str(root / 'browser.html'), str(root / 'browser-profile'),
                                   str(output / 'commit-report-preview.png')], capture_output=True, encoding='utf-8', timeout=75)
             print(run.stdout + run.stderr, flush=True)
-            check('Chromium verified the five-row table, pinned headers, column drag and offline comparison', run.returncode == 0)
+            check('Chromium verified the five-row table, pinned headers, column drag and offline comparison',
+                  run.returncode == 0 and
+                  'PASS Chromium checked table dividers and the centered gray mask for binary entries' in run.stdout.splitlines() and
+                  all((output / name).stat().st_size > 0 for name in ('commit-report-preview.png', 'commit-report-preview-binary.png')))
     except Exception:
         failure = traceback.format_exc()
         print(failure, flush=True)

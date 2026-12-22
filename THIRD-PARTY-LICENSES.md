@@ -29,7 +29,7 @@ The project uses the following third-party libraries or assets
 ### TextMateSharp
 
 - **Source**: https://github.com/danipen/TextMateSharp
-- **Version**: 2.0.2
+- **Version**: 2.0.4
 - **License**: MIT License
 - **License Link**: https://github.com/danipen/TextMateSharp/blob/master/LICENSE.md
 
@@ -64,7 +64,7 @@ The project uses the following third-party libraries or assets
 ### StbImageSharp
 
 - **Source**: https://github.com/StbSharp/StbImageSharp
-- **Version**: 2.30.15
+- **Version**: 2.30.16
 - **License**: Public Domain
 
 ## Fonts
