@@ -73,7 +73,7 @@ namespace SourceGit.Views
             summary = _summary.Text, errorDetails = _errorDetails, oldSize = OldSize, newSize = NewSize,
             differentBytes = DifferentBytes, selectedOffset = SelectedOffset, topOffset = TopOffset, bytesPerRow = BytesPerRow,
             leftPaneWidth = _left.Bounds.Width, rightPaneWidth = _right.Bounds.Width,
-            requiredPaneWidth = (_comparison?.Length > uint.MaxValue ? 102 : 74) + _bytesPerRow * 23 + 10 + Math.Max(_bytesPerRow * 8, 36),
+            requiredPaneWidth = LayoutFor(_bytesPerRow).RequiredWidth,
             oldHex = _comparison == null ? null : Convert.ToHexString(_comparison.Read(true, TopOffset, 256)),
             newHex = _comparison == null ? null : Convert.ToHexString(_comparison.Read(false, TopOffset, 256)) };
 
@@ -384,14 +384,39 @@ namespace SourceGit.Views
             if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) text = text[2..];
             if (long.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var offset)) GoTo(offset);
         }
+        private const int HexPitch = 23;
+        private readonly struct RowLayout(int addressWidth, int asciiStart, int fontSize, int columns)
+        {
+            public int AddressWidth { get; } = addressWidth;
+            public int AsciiStart { get; } = asciiStart;
+            public int FontSize { get; } = fontSize;
+            public int Columns { get; } = columns;
+            public int OffsetStart => FontSize == 10 ? 2 : 6;
+
+            // JetBrains Mono advances 0.6 em per glyph. Keep the full ASCII caption visible.
+            public int RequiredWidth => AsciiStart + Math.Max(Columns * 8, FontSize * 3);
+        }
+
+        private RowLayout LayoutFor(int columns)
+        {
+            var wide = _comparison?.Length > uint.MaxValue;
+            var addressWidth = wide ? 102 : 74;
+            var normal = new RowLayout(addressWidth, addressWidth + columns * HexPitch + 10, 12, columns);
+            if (columns > 1 || Math.Min(_left.Bounds.Width, _right.Bounds.Width) >= normal.RequiredWidth)
+                return normal;
+
+            // A 144 DIP column can have just 130 DIP left beside the scrollbar.
+            // Reserve 20 DIP for the highlighted byte and keep all offset digits.
+            return wide ? new(80, 100, 10, 1) : new(74, 94, 12, 1);
+        }
+
         private void ResizeRows()
         {
             var top = TopOffset;
             var paneWidth = Math.Min(_left.Bounds.Width, _right.Bounds.Width);
-            var addressWidth = _comparison?.Length > uint.MaxValue ? 102 : 74;
             _bytesPerRow = 1;
-            foreach (var count in new[] { 16, 8, 4, 2, 1 })
-                if (addressWidth + count * 23 + 10 + Math.Max(count * 8, 36) <= paneWidth)
+            for (var count = 16; count > 1; count /= 2)
+                if (LayoutFor(count).RequiredWidth <= paneWidth)
                 {
                     _bytesPerRow = count;
                     break;
@@ -520,7 +545,9 @@ namespace SourceGit.Views
                 var addressHighlight = this.FindResource("Brush.Diff.EmptyBG") as IBrush;
                 var typeface = new Typeface("fonts:SourceGit#JetBrains Mono NL");
                 var boldTypeface = new Typeface(typeface.FontFamily, FontStyle.Normal, FontWeight.Bold);
-                const double fontSize = 12, hexPitch = 23, highlightGap = 1.5;
+                var layout = owner.LayoutFor(owner._bytesPerRow);
+                var fontSize = layout.FontSize;
+                const double highlightGap = 1.5;
                 var space = new FormattedText(" ", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, fontSize, fg);
                 var halfSpace = space.WidthIncludingTrailingWhitespace / 2;
                 void Text(string value, double x, double y, IBrush brush, bool bold = false, IBrush background = null, bool padHex = false)
@@ -530,32 +557,32 @@ namespace SourceGit.Views
                     if (background != null)
                     {
                         var advance = text.WidthIncludingTrailingWhitespace;
-                        var width = padHex ? Math.Min(advance + 2 * halfSpace, hexPitch - highlightGap) : advance;
+                        var width = padHex ? Math.Min(advance + 2 * halfSpace, HexPitch - highlightGap) : advance;
                         context.FillRectangle(background, new Rect(x + (advance - width) / 2, y - 1, width, 19));
                     }
                     context.DrawText(text, new Point(x, y));
                 }
-                var columns = owner._bytesPerRow; var offset = owner.TopOffset;
+                var columns = layout.Columns; var offset = owner.TopOffset;
                 var rows = Math.Max(0, (int)Math.Ceiling((Bounds.Height - 24) / 20));
                 var count = rows * columns;
                 var (oldBytes, newBytes) = owner.ReadVisibleBytes(comparison, offset, count);
                 var (a, b) = old ? (oldBytes, newBytes) : (newBytes, oldBytes);
-                Text(App.Text("TreeGit.Binary.Offset"), 6, 3, dim);
-                var addressWidth = comparison.Length > uint.MaxValue ? 102 : 74;
-                for (var c = 0; c < columns; c++) Text(c.ToString("X2"), addressWidth + c * hexPitch, 3, dim);
-                Text("ASCII", addressWidth + columns * hexPitch + 10, 3, dim);
+                Text(App.Text("TreeGit.Binary.Offset"), layout.OffsetStart, 3, dim);
+                var addressWidth = layout.AddressWidth;
+                for (var c = 0; c < columns; c++) Text(c.ToString("X2"), addressWidth + c * HexPitch, 3, dim);
+                Text("ASCII", layout.AsciiStart, 3, dim);
                 for (var row = 0; row < rows; row++)
                 {
                     var rowOffset = offset + row * columns;
                     if (rowOffset >= comparison.Length) break;
                     var y = 26 + row * 20;
-                    Text(rowOffset.ToString(comparison.Length > uint.MaxValue ? "X12" : "X8"), 6, y, dim);
+                    Text(rowOffset.ToString(comparison.Length > uint.MaxValue ? "X12" : "X8"), layout.OffsetStart, y, dim);
                     for (var c = 0; c < columns; c++)
                     {
                         var i = row * columns + c;
                         if (offset + i >= comparison.Length) break;
-                        var x = addressWidth + c * hexPitch;
-                        var asciiX = addressWidth + columns * hexPitch + 10 + c * 8;
+                        var x = addressWidth + c * HexPitch;
+                        var asciiX = layout.AsciiStart + c * 8;
                         var different = Models.BinaryComparison.Different(a, b, i);
                         var selected = offset + i == owner._selected;
                         IBrush background = different ? changed : null;
