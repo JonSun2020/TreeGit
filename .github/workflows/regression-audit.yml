@@ -33,6 +33,9 @@ jobs:
           [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
           cp build/regression-audit.py "$RUNNER_TEMP/regression-audit.py"
           git checkout --detach "$SOURCE"
+          # Use the current UI driver against exactly the requested application sources.
+          git restore --source="$GITHUB_SHA" -- tests/ui_consistency_cloud.py
+          git diff --exit-code "$SOURCE" -- src
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x

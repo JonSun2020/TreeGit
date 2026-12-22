@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import traceback
+import xml.etree.ElementTree as ET
 from PIL import Image
 from qa_cleanup import new_fixture, remove_fixture, verify_process
 
@@ -206,7 +207,7 @@ try:
         button = next(b for b in layout['buttons'] if b['name'] == 'CommitStagedButton')['bounds']
         check(locale+' recessed separators keep equal nonzero side spacing',len(layout['commitSeparators'])==2 and all(c['columns'][0]>0 and abs(c['columns'][0]-c['columns'][2])<.1 and c['columns'][1]==3 for c in layout['commitSeparators']))
         check(locale + ' dropdown labels fit their actual rendered bounds', len(choice_texts)==2 and all(t['textWidth'] <= t['width']+.75 and t['textHeight'] <= t['height']+.75 for t in choice_texts), choice_texts)
-        check(locale+' footer keeps sign-off visible', any(t['text'] == next(e.text for e in __import__('xml.etree.ElementTree',fromlist=['parse']).parse(Path(__file__).resolve().parents[1]/('src/Resources/Locales/'+locale+'.axaml')).getroot() if e.attrib.get('{http://schemas.microsoft.com/winfx/2006/xaml}Key')=='Text.WorkingCopy.SignOff') for t in layout['localizedTexts']))
+        check(locale+' footer keeps sign-off visible', any(t['text'] == next(e.text for e in ET.parse(Path(__file__).resolve().parents[1]/('src/Resources/Locales/'+locale+'.axaml')).getroot() if e.attrib.get('{http://schemas.microsoft.com/winfx/2006/xaml}Key')=='Text.WorkingCopy.SignOff') for t in layout['localizedTexts']))
         check(locale + ' commit button fits above the bottom tabs', button['x'] >= 0 and button['x']+button['width'] <= layout['window']['width'] and button['y']+button['height'] <= min(t['bounds']['y'] for t in layout['bottomTabs']), button)
         (out / (locale + '-complete-commit-page.png')).write_bytes(tool('ui_screenshot'))
 
@@ -236,9 +237,14 @@ try:
         menus=probe()['headers']
         check(locale+' welcome disables all repository operations',all(not item['enabled'] for item in menus[1]['items']),menus[1]['items'])
         (out/(locale+'-welcome-disabled-menu.png')).write_bytes(tool('ui_screenshot'))
-        tools_menu=probe('enter',3)['headers'][3]
-        check(locale+' welcome keeps integration, MCP and SSH tools usable',
-              len(tools_menu['items'])==3 and all(item['enabled'] for item in tools_menu['items']),tools_menu['items'])
+        items = probe('enter', 3)['headers'][3]['items']
+        strings = ET.parse(Path(__file__).resolve().parents[1] / 'src/Resources/Locales' / (locale + '.axaml'))
+        captions = {entry.get('{http://schemas.microsoft.com/winfx/2006/xaml}Key'): entry.text for entry in strings.getroot()}
+        expected_tools = [captions[key] for key in ('Text.FileCompare.Title', 'Text.TreeGit.Menu.Mcp',
+                                                     'Text.TreeGit.Menu.SshKeys', 'Text.Preferences.Integration')]
+        check(locale + ' welcome enables file comparison, MCP, SSH and external tools',
+              [item['text'] for item in items] == expected_tools and items[0]['name'] == 'FileCompareMenu'
+              and items[-1]['name'] == 'ThirdPartyIntegrationMenu' and all(item['enabled'] for item in items), items)
         probe('outside_content');tool('ui_command',command='close_tab');tool('ui_open_repository',repo=str(repo))
         wait(lambda:tool('ui_state')['activePage']['kind']=='Repository')
         probe('enter',1);probe('press',1);probe('release',1)
